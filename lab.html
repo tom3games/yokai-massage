@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#222}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three'
+import { makeKappa, rootFor } from './js/kappa.js'
+import { makeWorld, BED } from './js/world.js'
+import { applyFace, NEUTRAL } from './js/face.js'
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement)
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#5b5148')
+sc.add(new THREE.HemisphereLight('#fff4e0', '#3a3028', 1.2)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(2, 4, 3); sc.add(d)
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50)
+const k = await makeKappa(); sc.add(k.root)
+const world = makeWorld(sc); window.world = world
+window.k = k; window.THREE = THREE
+const ex = NEUTRAL()
+window.lab = {
+  ex, view(p, t) { cam.position.set(...p); cam.lookAt(...t); cam.updateMatrixWorld() },
+  pose(n) { k.rig.apply(k.poses[n]); const R = rootFor(n, BED); k.root.position.copy(R.p); k.root.quaternion.copy(R.q) },
+  noWorld() { world.W.visible = false },
+  ops(list) { k.rig.reset(); for (const [n, ax, d] of list) k.rig.rot(n, new THREE.Vector3(...ax), d) },
+  headView(dist = 0.6) { const p = new THREE.Vector3(); k.head.getWorldPosition(p); const q = new THREE.Quaternion(); k.head.getWorldQuaternion(q); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q); const u = new THREE.Vector3(0, 1, 0).applyQuaternion(q); cam.position.copy(p).addScaledVector(f, dist); cam.up.copy(u); cam.lookAt(p); cam.up.set(0, 1, 0) },
+  sheet(list, cols = 4) {
+    const W = innerWidth, H = innerHeight, rows = Math.ceil(list.length / cols), cw = W / cols, ch = H / rows
+    r.setScissorTest(true); r.autoClear = false; r.clear()
+    list.forEach((e, i) => {
+      Object.assign(ex, NEUTRAL(), e); applyFace(k.head, ex, 0)
+      lab.headView(0.62); cam.aspect = cw / ch; cam.updateProjectionMatrix()
+      const x = (i % cols) * cw, y = H - (Math.floor(i / cols) + 1) * ch
+      r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); r.render(sc, cam)
+    })
+    lab.noDraw = true
+  },
+  draw() { if (lab.noDraw) return; applyFace(k.head, ex, 0); r.render(sc, cam) },
+}
+lab.view([0, 1.0, 3.2], [0, 0.75, 0]); lab.draw()
+window.__ready = true
+</script></body></html>

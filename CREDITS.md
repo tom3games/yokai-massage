@@ -1,0 +1,36 @@
+- snd/pat1.mp3: File:Smack (Gravity Sound).mp3 / Gravity Sound / CC BY 4.0
+- snd/pat2.mp3: File:Smack 2 (Gravity Sound).mp3 / Gravity Sound / CC BY 4.0
+- snd/pat3.mp3: File:Smack 5 (Gravity Sound).wav / Gravity Sound / CC BY 4.0
+- snd/pat4.mp3: File:Smack 7 (Gravity Sound).wav / Gravity Sound / CC BY 4.0
+- snd/wet1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/wet2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/wet3.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/wet4.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/rub1.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/rub2.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/rub3.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/knock1.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/knock2.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/knock3.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/creak1.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/creak2.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/creak3.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/splash1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/splash2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/splash3.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/splash4.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/bub1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/bub2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/bub3.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/step1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/step2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/step3.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/taiko.mp3: File:02 Taiko2 (short).oga / English: Scott Harding's Taiko performed live by the Singapo / CC0
+- snd/gong.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/coin.mp3: Coin Drop / Vinrax / CC0
+- snd/bgm.mp3: Hot Springs Town / Kistol / CC0
+- snd/amb.mp3: Crickets Ambient Noise - loopable / Wolfgang_ / CC0
+- snd/chime.mp3: File:Windchimes.ogg / Esc861 / Public domain
+- snd/snore.mp3: File:Snoring of old man.ogg / Saaabaaato / CC0
+- snd/jgood.mp3: 85 Short music jingles / Kenney / CC0
+- snd/jbad.mp3: 85 Short music jingles / Kenney / CC0

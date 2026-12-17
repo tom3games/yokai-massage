@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>妖怪たちのマッサージ屋さん｜河童の顔を見ながら揉むブラウザゲーム</title>
+<meta name="description" content="妖怪専門のもみ処で、河童をマッサージするブラウザゲーム。体をタップして揉み、長押しで指圧。左下の顔ワイプで表情を見ながら、気持ちいい場所とリズムを探します。頭のお皿だけは絶対に触ってはいけません。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="妖怪たちのマッサージ屋さん">
+<meta property="og:description" content="河童の顔を見ながら揉む。お皿だけは触るな。">
+<meta property="og:image" content="https://tom3games.com/play/yokai-massage/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://tom3games.com/play/yokai-massage/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d1712">
+<link rel="canonical" href="https://tom3games.com/play/yokai-massage/">
+<script id="ghMove">if(/github\.io$/.test(location.hostname))location.replace('https://tom3games.com/play/yokai-massage/'+location.search)</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+:root{--ink:#1d1712;--paper:#efe6d2;--indigo:#22304d;--shu:#b8432c;--dim:rgba(20,14,10,.55);--line:rgba(239,230,210,.28);
+  --ser:"Noto Serif JP","Hiragino Mincho ProN",serif;--got:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --bot:calc(env(safe-area-inset-bottom) + var(--inapp-bot,0px))}
+*{box-sizing:border-box;margin:0;padding:0}
+html{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#1d1712}
+body{height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:var(--got);color:#f3ecdc;overflow:hidden;background:#1d1712}
+button,a{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-decoration:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 62% at 50% 52%,rgba(0,0,0,0) 45%,rgba(4,3,8,.55) 80%,rgba(2,2,6,.82) 100%)}
+.view{position:fixed;inset:0;z-index:2;pointer-events:none}
+.view .wrap{position:relative;height:100%;max-width:560px;margin:0 auto}
+.view button,.view a,.pe{pointer-events:auto}
+.sh{text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 18px rgba(0,0,0,.45)}
+#boot-err{position:fixed;inset:auto 8px 8px 8px;z-index:99;background:#fff;color:#b00;font:12px/1.4 monospace;white-space:pre-wrap;padding:10px;border-radius:8px}
+
+/* ロード: 湯気の立つ湯のみ */
+#loading{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 40%,#3a2a1c,#1d1712 70%);transition:opacity .5s}
+#loading.done{opacity:0;pointer-events:none}
+#loading svg{width:86px;height:96px;overflow:visible}
+#loading .st{fill:none;stroke:#e9dcc0;stroke-width:3;stroke-linecap:round;opacity:.0;animation:steam 2.4s ease-in-out infinite}
+#loading .st:nth-of-type(2){animation-delay:.8s}#loading .st:nth-of-type(3){animation-delay:1.6s}
+@keyframes steam{0%{opacity:0;transform:translateY(8px)}40%{opacity:.7}100%{opacity:0;transform:translateY(-14px)}}
+#loading p{font:700 14px var(--got);letter-spacing:.14em;color:#d9ccb0}
+#ldBar{width:150px;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+#ldBar i{display:block;height:100%;width:6%;background:#e3d3ae;transition:width .3s}
+
+/* タイトル */
+#vTitle{background:linear-gradient(180deg,rgba(18,12,8,.78) 0%,rgba(18,12,8,.25) 34%,rgba(18,12,8,0) 52%,rgba(18,12,8,.55) 78%,rgba(18,12,8,.85) 100%)}
+#vTitle .wrap{display:flex;flex-direction:column;padding:calc(64px + env(safe-area-inset-top)) 22px calc(18px + var(--bot))}
+#tTitle{font:900 clamp(34px,10.4vw,50px)/1.14 var(--ser);letter-spacing:.02em;color:#f6efde;white-space:pre-line;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px rgba(0,0,0,.5)}
+#tTitle::first-line{font-size:.62em;letter-spacing:.12em;color:#d8c9a6}
+#tSub{margin-top:12px;font-size:14px;font-weight:700;letter-spacing:.04em;color:#ece2cc;max-width:19em;line-height:1.65}
+#seal{position:absolute;right:20px;top:calc(70px + env(safe-area-inset-top));width:54px;height:54px;border:3px solid var(--shu);border-radius:6px;color:var(--shu);display:flex;align-items:center;justify-content:center;font:900 15px/1.05 var(--ser);writing-mode:vertical-rl;transform:rotate(6deg);opacity:.9;background:rgba(239,230,210,.08)}
+#tBottom{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+#bStart{min-width:240px;height:62px;border-radius:8px;background:#efe6d2;color:#1d1712;font-size:20px;font-weight:900;letter-spacing:.12em;box-shadow:0 4px 0 #8d806a,0 12px 28px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;gap:10px}
+#bStart:active{transform:translateY(3px);box-shadow:0 1px 0 #8d806a,0 6px 16px rgba(0,0,0,.5)}
+#tRow{display:flex;gap:10px;justify-content:center;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;background:var(--dim);border:1px solid var(--line);font-size:13px;font-weight:700}
+.chip svg{width:18px;height:18px;flex:none}
+.chip b{font-weight:900;color:#e8c77a}
+#bLang{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;height:40px;padding:0 14px;border-radius:20px;background:var(--dim);border:1px solid var(--line);font-weight:900;font-size:14px}
+.mute{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;width:44px;height:44px;border-radius:22px;background:var(--dim);display:flex;align-items:center;justify-content:center}
+.mute svg{width:22px;height:22px}
+.mute .off{display:none}.muted .mute .on{display:none}.muted .mute .off{display:block}
+
+/* 遊んでいる間 */
+#hud .top{position:absolute;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;padding:0 12px}
+#hud .mute{position:static}
+/* 残り時間: 線香 */
+#clock{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:56px}
+#clock svg{width:52px;height:52px;transform:rotate(-90deg);border-radius:50%;background:rgba(20,14,10,.55)}
+#clock circle{fill:none;stroke-width:3}
+#clock .bg{stroke:rgba(239,230,210,.18)}
+#clock .fg{stroke:#efe6d2;stroke-linecap:round;stroke-dasharray:138;stroke-dashoffset:0;transition:stroke .4s}
+#clock span{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:center;font:700 16px var(--got);color:#f6efde}
+#clock.low .fg{stroke:#e39a4a}
+#hint{position:absolute;left:0;right:0;top:calc(74px + env(safe-area-inset-top));text-align:center;font-size:15px;font-weight:900;letter-spacing:.05em;pointer-events:none;transition:opacity .6s}
+#hint.off{opacity:0}
+#finger{position:absolute;left:58%;top:44%;width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,248,230,.9);box-shadow:0 0 0 6px rgba(255,248,230,.2);pointer-events:none;animation:tapf 1.3s ease-in-out infinite}
+@keyframes tapf{0%,100%{transform:scale(1);opacity:.9}45%{transform:scale(.72);opacity:1}60%{transform:scale(1.15);opacity:.4}}
+/* 顔ワイプ（中身は3Dの顔カメラが描く。ここは枠だけ） */
+#wipe{position:fixed;z-index:3;left:max(12px,calc(50vw - 268px));bottom:calc(14px + var(--bot));width:min(44vw,210px);aspect-ratio:1/1;border-radius:10px;border:3px solid #efe6d2;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
+#wipe i{position:absolute;left:8px;top:7px;width:8px;height:8px;border-radius:50%;background:#d8402c;box-shadow:0 0 6px #d8402c;animation:rec 1.6s steps(2) infinite}
+@keyframes rec{50%{opacity:.25}}
+#acts{position:absolute;right:12px;bottom:calc(14px + var(--bot));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#bTurn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:86px;height:86px;border-radius:50%;background:rgba(34,48,77,.92);border:2px solid rgba(239,230,210,.5);box-shadow:0 4px 0 #111a2c,0 8px 18px rgba(0,0,0,.45)}
+#bTurn:active{transform:translateY(3px);box-shadow:0 1px 0 #111a2c}
+#bTurn svg{width:40px;height:26px}
+#bTurn b{font-size:12px;font-weight:900;letter-spacing:.04em}
+#bTurn.su svg{transform:scaleY(-1)}
+#bEnd{height:38px;padding:0 16px;border-radius:19px;background:var(--dim);border:1px solid var(--line);font-size:13px;font-weight:700}
+#bEnd b{font-weight:700}
+
+/* 叫び（演出の文字。怒った時だけ） */
+#burst{position:fixed;left:50%;top:30%;z-index:5;width:92vw;max-width:520px;text-align:center;transform:translate(-50%,-50%) rotate(-6deg) scale(.4);opacity:0;font:900 clamp(26px,8vw,44px)/1.2 var(--ser);color:#fff6e6;-webkit-text-stroke:2px #6d1a0e;text-shadow:0 4px 0 #6d1a0e,0 0 30px rgba(200,40,20,.8);pointer-events:none}
+#burst.on{animation:burst 1.5s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes burst{0%{transform:translate(-50%,-50%) rotate(-6deg) scale(.4);opacity:0}12%{transform:translate(-50%,-50%) rotate(-4deg) scale(1.12);opacity:1}20%{transform:translate(-50%,-50%) rotate(-5deg) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-56%) rotate(-5deg) scale(1);opacity:0}}
+#lens{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#lens i{position:absolute;border-radius:50%;background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.5),rgba(190,230,255,.12) 45%,rgba(0,30,60,.12) 70%,rgba(0,0,0,0) 72%);backdrop-filter:blur(1.4px);-webkit-backdrop-filter:blur(1.4px);transition:opacity 1.8s}
+
+/* 結果: ポチ袋（心付け）と、河童のひと言 */
+#vEnd{background:rgba(14,10,7,.55);pointer-events:auto}
+#vEnd .wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + var(--bot))}
+#rHead{font:900 13px var(--got);letter-spacing:.3em;color:#d8c9a6}
+#pochi{position:relative;width:min(250px,64vw);aspect-ratio:5/7;max-height:46svh;border-radius:4px;background:linear-gradient(160deg,#c9452e,#a8331f);box-shadow:0 14px 30px rgba(0,0,0,.55),inset 0 0 0 6px rgba(255,220,180,.08);color:#fff3df;display:flex;flex-direction:column;align-items:center;padding:16px 10px;transform:rotate(-2deg);flex:none}
+#pochi::before{content:"";position:absolute;left:0;right:0;top:0;height:22%;background:linear-gradient(180deg,rgba(0,0,0,.18),transparent);border-radius:4px 4px 0 0;clip-path:polygon(0 0,100% 0,100% 40%,50% 100%,0 40%)}
+#pochi .kot{margin-top:18%;font:900 clamp(20px,6vw,26px)/1 var(--ser);letter-spacing:.3em;writing-mode:vertical-rl;opacity:.95}
+#rTip{margin-top:auto;font:900 clamp(26px,8.4vw,36px)/1 var(--ser);letter-spacing:.02em;background:#fff3df;color:#7d2414;padding:8px 12px;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+#rRank{position:absolute;right:-14px;top:22%;width:74px;height:74px;border:3px solid #1d1712;border-radius:50%;background:#efe6d2;color:#1d1712;display:flex;align-items:center;justify-content:center;font:900 16px/1.1 var(--ser);transform:rotate(14deg);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+html[lang=en] #rRank{font-size:12.5px;letter-spacing:-.01em}
+#rRank[data-r=gekido]{background:#1d1712;color:#ff8d6b;border-color:#ff8d6b}
+#rCom{max-width:22em;text-align:center;font:700 15px/1.6 var(--ser);color:#f6efde}
+#rStats{display:flex;gap:16px;font-size:12px;font-weight:700;color:#d8c9a6}
+#rStats b{color:#f6efde;font-size:14px;margin-left:4px}
+#zukan{width:min(340px,92vw)}
+#zukanT{display:flex;justify-content:space-between;font-size:12px;font-weight:900;letter-spacing:.12em;color:#d8c9a6;margin-bottom:6px}
+#zukanList{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#zukanList li{height:30px;border-radius:4px;border:1px dashed rgba(239,230,210,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:rgba(239,230,210,.4);text-align:center;line-height:1.1;padding:0 2px}
+#zukanList li.got{border:1px solid rgba(239,230,210,.6);color:#f6efde;background:rgba(239,230,210,.08)}
+#zukanList li.new{border-color:#e8c77a;color:#e8c77a;animation:newz 1.2s ease-in-out 2}
+@keyframes newz{50%{background:rgba(232,199,122,.25)}}
+@media (max-height:700px){#vEnd .wrap{gap:8px}#pochi{max-height:38svh}#rTip{font-size:24px;padding:6px 10px}#rRank{width:62px;height:62px;font-size:14px}#rCom{font-size:14px;line-height:1.45}#zukanList li{height:26px}#bAgain,#bShare{height:50px}#bShare{width:50px}}
+#endBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%}
+#bAgain{height:56px;min-width:190px;padding:0 22px;border-radius:8px;background:#efe6d2;color:#1d1712;font-size:18px;font-weight:900;letter-spacing:.08em;box-shadow:0 4px 0 #8d806a}
+#bAgain:active{transform:translateY(3px);box-shadow:0 1px 0 #8d806a}
+#bShare{height:56px;width:56px;border-radius:8px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center}
+#bShare svg{width:22px;height:22px}
+
+.ovl{position:fixed;inset:0;z-index:20;background:rgba(10,7,5,.62);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto}
+.ovl .in{width:min(420px,100%);max-height:calc(100% - 32px);overflow:auto;border-radius:6px;background:var(--paper);color:var(--ink);padding:20px 18px 16px;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.ovl h3{font:900 20px var(--ser);margin-bottom:12px}
+#howBody{list-style:none;display:flex;flex-direction:column;gap:10px}
+#howBody li{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;line-height:1.55}
+#howBody li svg{width:32px;height:32px;flex:none;padding:5px;border-radius:50%;background:var(--indigo);color:#efe6d2}
+#howCred{margin-top:12px;font-size:10.5px;line-height:1.5;color:#5a5048}
+.ovl .x{display:block;margin:14px auto 0;height:44px;padding:0 26px;border-radius:22px;background:var(--indigo);color:#efe6d2;font-weight:900}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-tap" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2 5.5-5 5.5h-1c-2 0-3.2-1-4.3-2.6L5 15.5c-.6-.9-.3-2 .7-2.3.7-.2 1.4.1 1.8.7L9 16"/></symbol>
+  <symbol id="i-hold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.6" fill="currentColor"/><circle cx="15" cy="10" r="1.6" fill="currentColor"/><path d="M8.5 15.5q3.5 2.5 7 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M4 9h11a4 4 0 0 1 0 8H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 6 4 9l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-snd0" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="lens"></div>
+<div id="wipe" hidden><i></i></div>
+<div id="burst"></div>
+
+<div id="loading">
+  <svg viewBox="0 0 86 96"><path class="st" d="M30 30c-6-8 6-12 0-22"/><path class="st" d="M44 30c-6-8 6-12 0-22"/><path class="st" d="M58 30c-6-8 6-12 0-22"/>
+    <path d="M14 42h58l-6 40c-1 6-5 10-11 10H31c-6 0-10-4-11-10z" fill="#5e7a4a"/><path d="M14 42h58" stroke="#e9dcc0" stroke-width="4"/><ellipse cx="43" cy="44" rx="27" ry="5" fill="#7fc3d8" opacity=".75"/></svg>
+  <p id="ldTxt">湯を沸かしています</p>
+  <div id="ldBar"><i></i></div>
+</div>
+
+<section id="vTitle" class="view">
+  <div class="wrap">
+    <button id="bLang" class="sh">EN</button>
+    <button class="mute" aria-label="sound"><svg class="on" viewBox="0 0 24 24"><use href="#i-snd"/></svg><svg class="off" viewBox="0 0 24 24"><use href="#i-snd0"/></svg></button>
+
+    <h1 id="tTitle"></h1>
+    <p id="tSub" class="sh"></p>
+    <div id="tBottom">
+      <button id="bStart"><span>施術をはじめる</span></button>
+      <div id="tRow">
+        <button id="bHow" class="chip pe" aria-label="how"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg></button>
+        <span class="chip"><span id="zukanH">河童の反応</span><b id="zukanN">0 / 8</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="hud" class="view" hidden>
+  <div class="wrap">
+    <div class="top">
+      <button class="mute" aria-label="sound"><svg class="on" viewBox="0 0 24 24"><use href="#i-snd"/></svg><svg class="off" viewBox="0 0 24 24"><use href="#i-snd0"/></svg></button>
+      <div id="clock"><svg viewBox="0 0 52 52"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg" cx="26" cy="26" r="22"/></svg><span>60</span></div>
+    </div>
+    <p id="hint" class="sh"></p>
+    <div id="finger" hidden></div>
+    <div id="acts">
+      <button id="bTurn"><svg viewBox="0 0 40 26"><path d="M3 15c4-5 10-6 15-5l8 1c4 .5 8 0 11-2" fill="none" stroke="#efe6d2" stroke-width="3" stroke-linecap="round"/><ellipse cx="17" cy="9" rx="7" ry="4.5" fill="#8a8248"/><circle cx="34" cy="8" r="4" fill="#79a24e"/><path d="M8 21q12 6 24 0" fill="none" stroke="#e8c77a" stroke-width="2.2" stroke-linecap="round"/><path d="m29 18 3 3-4 1" fill="none" stroke="#e8c77a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>仰向け</b></button>
+      <button id="bEnd"><b>終わる</b></button>
+    </div>
+  </div>
+</section>
+
+<section id="vEnd" class="view" hidden>
+  <div class="wrap">
+    <p id="rHead">施術の結果</p>
+    <div id="pochi"><span class="kot">心付</span><b id="rTip">0円</b><span id="rRank" data-r="futsu">普通</span></div>
+    <p id="rCom" class="sh"></p>
+    <div id="rStats"><span><span id="rSatL">満足度</span><b id="rSat">0%</b></span><span><span id="rAngerL">怒り</span><b id="rAnger">なし</b></span><span hidden><span id="rTipL"></span></span></div>
+    <div id="zukan"><div id="zukanT"><span id="zukanTx"></span><span id="zukanCount"></span></div><ul id="zukanList"></ul></div>
+    <div id="endBtns" data-ad-anchor>
+      <button id="bAgain">もう一回</button>
+      <a id="bShare" class="pe" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.3l4.4 5.9zm-1.1 16.2h1.7L7.4 4.7H5.5z"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<div id="how" class="ovl" hidden>
+  <div class="in"><h3 id="howH">遊び方</h3><ul id="howBody"></ul><p id="howCred"></p><button id="howX" class="x">閉じる</button></div>
+</div>
+
+<script>
+(function(){
+  var opt={passive:false};
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},opt)});
+  document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},opt);
+  var last=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-last<300&&!(e.target.closest&&e.target.closest('button,a')))e.preventDefault();last=n},opt);
+  document.addEventListener('dblclick',function(e){e.preventDefault()},opt);
+  window.addEventListener('wheel',function(e){if(e.ctrlKey)e.preventDefault()},opt);
+  window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0',';'].indexOf(e.key)>=0)e.preventDefault()});
+  document.addEventListener('contextmenu',function(e){e.preventDefault()});
+})();
+window.__jsUp = true;
+(function(){
+  var errs=[];
+  window.addEventListener('error',function(e){errs.push((e.message||'error')+' @'+(e.filename||'')+':'+(e.lineno||''))});
+  window.addEventListener('unhandledrejection',function(e){errs.push('reject: '+(e.reason&&e.reason.message||e.reason))});
+  setTimeout(function(){
+    if(window.__ymReady) return;
+    if(!errs.length) return; // 読み込み中は失敗と出さない
+    var d=document.createElement('div');d.id='boot-err';
+    d.textContent='起動できませんでした / failed to start\n'+errs.join('\n')+'\n'+navigator.userAgent;
+    document.body.appendChild(d);
+  },8000);
+  setTimeout(function(){var l=document.getElementById('loading');if(l&&!window.__ymReady){l.querySelector('p').textContent='もう少しお待ちください'}},12000);
+})();
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=2","three/addons/":"./vendor/addons/"}}</script>
+<script src="data.js?v=2"></script>
+<script src="voice/lines.js?v=2"></script>
+<script src="sfx.js?v=2"></script>
+<script type="module" src="js/main.js?v=2"></script>
+<script src="support.js?v=2" data-ja="きゅうり" data-en="a cucumber" data-ko="오이"></script>
+</body>
+</html>

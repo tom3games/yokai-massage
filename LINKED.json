@@ -1,0 +1,11 @@
+{
+  "_": "一緒に変わる物。片方を直したら、もう片方も見る",
+  "groups": [
+    { "what": "版の印 ?v=", "where": ["index.html の data.js・voice/lines.js・sfx.js・js/main.js", "js/main.js と js/kappa.js の import"] },
+    { "what": "お皿の怒りの台詞", "where": ["data.js の plateBurst（ja・en・ko）", "voice/lines.js の plate1・plate2", "art/make-voice.mjs"] },
+    { "what": "結果のひと言", "where": ["data.js の COMMENT", "voice の gokuraku・futsu・fuman・gekido", "js/brain.js の result の rank"] },
+    { "what": "図鑑の8項目", "where": ["data.js の zukan", "js/brain.js の found.add", "verify.mjs"] },
+    { "what": "OGP の文", "where": ["index.html の og:title・og:description", "og.mjs", "portal の games.mjs・alts.mjs・en.mjs"] },
+    { "what": "部位の名前", "where": ["data.js の zones", "js/main.js の zoneAt", "verify.mjs と tools/play.mjs の zoneXY"] }
+  ]
+}
