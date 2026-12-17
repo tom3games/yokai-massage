@@ -1,10 +1,10 @@
 // 妖怪たちのマッサージ屋さん（河童）: 本体
 import * as THREE from 'three'
-import { setupLook, useRoomEnvironment } from '../look.js?v=3'
-import { makeKappa, rootFor } from './kappa.js?v=3'
-import { applyFace, NEUTRAL } from './face.js?v=3'
-import { makeWorld, BED } from './world.js?v=3'
-import { makeBrain } from './brain.js?v=3'
+import { setupLook, useRoomEnvironment } from '../look.js?v=4'
+import { makeKappa, rootFor } from './kappa.js?v=4'
+import { applyFace, NEUTRAL } from './face.js?v=4'
+import { makeWorld, BED } from './world.js?v=4'
+import { makeBrain } from './brain.js?v=4'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
