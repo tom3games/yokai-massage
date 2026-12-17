@@ -10,7 +10,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const ctx = await b.newContext({ viewport: { width: +Wd, height: +Hd }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
 const p = await ctx.newPage()
 const errs = []; p.on('pageerror', e => errs.push('PE ' + e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()) }); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()) })
-await p.goto(`http://localhost:${PORT}/index.html?lang=${process.env.LANG2 || 'ja'}`)
+await p.goto(`http://localhost:${PORT}/index.html?lang=${process.env.LANG2 || 'ja'}${process.env.Y ? '&yokai=' + process.env.Y : ''}`)
 await p.waitForFunction('window.__ymReady', null, { timeout: 60000 }).catch(() => errs.push('timeout'))
 await p.waitForTimeout(700)
 if (code) { try { const r = await p.evaluate(code); if (r !== undefined) console.log(JSON.stringify(r)) } catch (e) { errs.push('EV ' + e.message) } }

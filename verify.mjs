@@ -19,7 +19,7 @@ async function t(name, fn) {
 }
 const expect = (c, msg) => { if (!c) throw new Error(msg) }
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-async function open(browser, opts = {}, q = '') {
+async function open(browser, opts = {}, q = '', y = 'kappa') {
   const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 }, ...opts })
   await muteContext(ctx)
   await ctx.addInitScript(() => { try { localStorage.clear() } catch (e) {} })
@@ -27,9 +27,10 @@ async function open(browser, opts = {}, q = '') {
   p.on('pageerror', e => p.errs.push('pageerror ' + e.message))
   p.on('console', m => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) p.errs.push('console ' + m.text()) })
   // three の FileLoader は本体をストリームで読むため、読み終えた .bin を Chromium が ERR_ABORTED と報告することがある（模型は読めている・起動の印 __ymReady で確かめる）
-  p.on('requestfailed', r => { if (/models\/kappa_body\.bin$/.test(r.url()) && r.failure()?.errorText === 'net::ERR_ABORTED') return; if (!/fonts\.(googleapis|gstatic)|tom3games\.com|googletagmanager/.test(r.url())) p.errs.push('reqfail ' + r.url()) })
+  p.on('requestfailed', r => { if (/models\/\w+_body\.(bin|gltf)(\?v=\d+)?$/.test(r.url()) && r.failure()?.errorText === 'net::ERR_ABORTED') return; if (!/fonts\.(googleapis|gstatic)|tom3games\.com|googletagmanager/.test(r.url())) p.errs.push('reqfail ' + r.url()) })
   p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(URL0)) p.errs.push(r.status() + ' ' + r.url()) })
-  await p.goto(URL0 + 'index.html' + q); await p.waitForFunction(() => window.__ymReady, null, { timeout: 60000 })
+  await p.goto(URL0 + 'index.html' + (q ? q + '&' : '?') + (y ? 'yokai=' + y : 'x=1')); await p.waitForFunction(() => window.__ymReady, null, { timeout: 60000 })
+  await p.waitForFunction(() => window.__ymAllLoaded, null, { timeout: 60000 })
   await p.evaluate(() => ym.dbg.pause())
   return p
 }
@@ -201,6 +202,193 @@ for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, '
     })
     await q.close()
   }
+}
+
+// ---------------------------------------------------------------- 見送りの影（満足して帰る時も、怒って帰る時も）
+const fareWatch = async (q, secMax = 14) => {
+  let seenLook = false, seenOn = false
+  for (let i = 0; i < secMax * 5; i++) {
+    await steps(q, 0.2)
+    const f = await q.evaluate(() => ym.world.fareInfo())
+    if (f.on) seenOn = true
+    if (f.on && f.look && f.op > 0.5) seenLook = true
+    if (await mode(q) === 'result') break
+  }
+  return { seenOn, seenLook }
+}
+{
+  const q = await open(browser)
+  await t('満足して帰る時: 客は立ち上がって帰り、影が立ち止まって振り返る', async () => {
+    await toPlay(q); await steps(q, 1)
+    const tempo = await q.evaluate(() => ym.G.brain.tempo)
+    const pt = await q.evaluate(() => ym.zoneXY('shoulder_l'))
+    for (let i = 0; i < 6; i++) { await q.mouse.click(pt.x, pt.y); await steps(q, tempo) }
+    await q.evaluate(() => document.querySelector('#bEnd').click())
+    // 感想のあと、歩いて帰る（結果へすぐ飛ばない）
+    let walked = false
+    for (let i = 0; i < 40; i++) { await steps(q, 0.25); if (await q.evaluate(() => !!ym.G.seq && ym.G.seq.jump || ym.G.leaving)) { walked = true; break } }
+    const f = await fareWatch(q)
+    await steps(q, 1)
+    expect(walked && f.seenOn && f.seenLook, JSON.stringify({ walked, ...f }))
+    return { walked, ...f }
+  })
+  await q.close()
+}
+
+// ---------------------------------------------------------------- 新しい妖怪の通し
+const NAMES = { rokuro: 'ろくろ首', nopperabo: 'のっぺらぼう' }
+const ZONES = { rokuro: ['neckBase', 'neckMid', 'shoulder_l', 'shoulder_r', 'upperBack', 'neckBase', 'neckMid'], nopperabo: ['shoulder_l', 'shoulder_r', 'upperBack', 'shoulder_l', 'upperBack', 'shoulder_r', 'waist'] }
+for (const Y of ['rokuro', 'nopperabo']) {
+  {
+    const q = await open(browser, {}, '', Y)
+    await t(`${Y}: タイトルの説明がこの客に合い、図鑑が開く`, async () => {
+      const sub = await q.evaluate(() => document.querySelector('#tSub').textContent)
+      expect(sub.includes(NAMES[Y]), sub)
+      await q.evaluate(() => document.querySelector('#bZukan').click())
+      const z = await q.evaluate(() => ({ open: !document.querySelector('#zk').hidden, tabs: document.querySelectorAll('#zkTabs button').length, items: document.querySelectorAll('#zkList li').length, marks: document.querySelectorAll('#zkSil .mk').length }))
+      expect(z.open && z.tabs === 3 && z.items === 8 && z.marks === 0, JSON.stringify(z))
+      await q.evaluate(() => document.querySelector('#zkX').click())
+      return z
+    })
+    await t(`${Y}: 何もしないと「不満」・チップ0円・こりの印は出ない`, async () => {
+      await toPlay(q); await steps(q, 61); await toResult(q)
+      const r = await res(q)
+      const marks = await q.evaluate(() => document.querySelectorAll('#silBox .mk').length)
+      expect(r.rank === 'fuman' && /^0/.test(r.tip) && marks === 0, JSON.stringify({ ...r, marks })); return { ...r, marks }
+    })
+    await q.close()
+  }
+  {
+    const q = await open(browser, {}, '', Y)
+    await t(`${Y}: 禁じ手を本物の指で → 専用の怒り → 激怒・0円・影が振り返る`, async () => {
+      await toPlay(q); await steps(q, 1)
+      const zone = Y === 'rokuro' ? 'neckMid' : 'face'
+      const pt = await q.evaluate(z => ym.zoneXY(z), zone)
+      expect(pt, zone + ' の画面座標が無い')
+      if (Y === 'rokuro') {
+        // ゆっくりなぞるだけなら怒らない（途中でゲーム内の時間を進める）
+        await q.mouse.move(pt.x, pt.y); await q.mouse.down()
+        for (let i = 1; i <= 6; i++) { await q.mouse.move(pt.x + i * 12, pt.y, {}); await steps(q, 0.35) }
+        await q.mouse.up(); await steps(q, 0.2)
+        const slow = await q.evaluate(() => ({ mode: ym.G.mode, an: +ym.G.brain.anger.toFixed(2) }))
+        expect(slow.mode === 'play' && slow.an < 0.5, 'ゆっくりなぞっただけで怒った ' + JSON.stringify(slow))
+        // 素早く引っ張る
+        await q.mouse.move(pt.x, pt.y); await q.mouse.down(); await q.mouse.move(pt.x + 80, pt.y - 30, { steps: 4 }); await q.mouse.up()
+      } else await q.mouse.click(pt.x, pt.y)
+      await steps(q, 1.0)
+      const a = await q.evaluate(() => ({ mode: ym.G.mode, wipe: !document.querySelector('#wipe').hidden, red: +ym.G.ex.red.toFixed(2), hud: document.querySelector('#hud').hidden, reveal: +ym.G.ex.reveal.toFixed(2) }))
+      await steps(q, 2.2)
+      const b = await q.evaluate(() => { const h = ym.dbg.headScreen(); return { red: +ym.G.ex.red.toFixed(2), mouth: +ym.G.ex.mouth.toFixed(2), reveal: +ym.G.ex.reveal.toFixed(2), wipe: !document.querySelector('#wipe').hidden, d: +h.d.toFixed(2), y: +h.y.toFixed(2), hud: document.querySelector('#hud').hidden, neck: ym.K.st ? ym.K.st.samples[0].distanceTo(ym.K.st.samples.at(-1)) : 0 } })
+      await q.screenshot({ path: `${ROOT}/shots/v-${Y}-shout.png` })
+      let off = null
+      if (Y === 'rokuro') {
+        await steps(q, 1.2)
+        off = await q.evaluate(() => { const h = ym.dbg.headScreen(); return { y: +h.y.toFixed(2) } })
+      } else {
+        await steps(q, 1.4)
+        off = await q.evaluate(() => ({ reveal: +ym.G.ex.reveal.toFixed(2) }))
+      }
+      const f = await fareWatch(q, 20)
+      await steps(q, 1)
+      const r = { ...(await res(q)), wipe: await q.evaluate(() => !document.querySelector('#wipe').hidden) }
+      await q.screenshot({ path: `${ROOT}/shots/v-${Y}-result.png` })
+      expect(a.wipe && a.hud && a.mode === 'rage', '静止の間: ' + JSON.stringify(a))
+      if (Y === 'rokuro') expect(b.red > 0.6 && b.mouth > 0.5 && b.wipe && b.d < 0.9 && b.neck > 1.2, '首が伸びて顔が迫る: ' + JSON.stringify(b))
+      else expect(a.reveal < 0.2 && b.reveal > 0.8 && b.mouth > 0.5 && b.red > 0.6 && b.wipe, '顔が浮かぶ: ' + JSON.stringify({ a, b }))
+      if (Y === 'rokuro') expect(off.y > 1.0, '画面の外から怒鳴る: ' + JSON.stringify(off))
+      else expect(off.reveal < 0.3, '顔が消える: ' + JSON.stringify(off))
+      expect(r.rank === 'gekido' && /^0/.test(r.tip) && !r.wipe, '結果: ' + JSON.stringify(r))
+      expect(f.seenLook, '影が振り返らない ' + JSON.stringify(f))
+      return { a, b, off, f, r }
+    })
+    await t(`${Y}: 禁じ手の後もエラーなし`, async () => { expect(q.errs.length === 0, q.errs.join('|')) })
+    await q.close()
+  }
+  {
+    const q = await open(browser, {}, '', Y)
+    await t(`${Y}: 良い所を好みの間隔で揉むと満足が上がり、こりを見つけると線画に印が残る`, async () => {
+      await toPlay(q); await steps(q, 1)
+      const tempo = await q.evaluate(() => ym.G.brain.tempo)
+      for (const z of ZONES[Y]) {
+        const pt = await q.evaluate(z => ym.zoneXY(z), z)
+        expect(pt, z + ' の画面座標が無い')
+        for (let i = 0; i < 5; i++) { await q.mouse.click(pt.x, pt.y); await steps(q, tempo) }
+        await q.mouse.move(pt.x, pt.y); await q.mouse.down(); await steps(q, 1.0); await q.mouse.up(); await steps(q, 0.6)
+      }
+      // 今日のこりを3回以上ほぐす
+      const knot = await q.evaluate(() => ym.G.brain.knot)
+      for (let i = 0; i < 4; i++) { await q.evaluate(k => ym.dbg.touch(k), knot); await steps(q, tempo) }
+      const b = await q.evaluate(() => ({ tempo: +ym.G.brain.tempo.toFixed(2), sat: Math.round(ym.G.brain.sat), anger: +ym.G.brain.anger.toFixed(2), found: [...ym.G.brain.found], stretch: ym.K.st ? +ym.K.st.stretch.toFixed(2) : 0, knot: ym.G.brain.knot }))
+      await q.screenshot({ path: `${ROOT}/shots/v-${Y}-good.png` })
+      expect(b.sat >= 25 && b.anger < 0.3 && b.found.includes('knot'), JSON.stringify(b))
+      if (Y === 'rokuro') expect(b.stretch > 0.05, '首が伸びない ' + JSON.stringify(b))
+      await q.evaluate(() => document.querySelector('#bEnd').click())
+      await toResult(q, 40)
+      const r = await res(q)
+      const sil = await q.evaluate(() => ({ marks: document.querySelectorAll('#silBox .mk').length, n: document.querySelector('#silN').textContent, saved: JSON.parse(localStorage.getItem('ym_knots_' + ym.G.cur) || '[]') }))
+      await q.screenshot({ path: `${ROOT}/shots/v-${Y}-good-result.png` })
+      const want = await q.evaluate(k => window.YOKAI[ym.G.cur].marks[k].length, b.knot)
+      expect(r.rank !== 'gekido' && !/^0/.test(r.tip), JSON.stringify(r))
+      expect(sil.marks === want && sil.saved.length === 1 && sil.saved[0] === b.knot && /^1 \//.test(sil.n), JSON.stringify({ sil, want }))
+      return { ...b, ...r, sil }
+    })
+    await t(`${Y}: 連打は満足にならない`, async () => {
+      await q.evaluate(() => document.querySelector('#bAgain').click())
+      await q.waitForFunction(() => ym.G.mode === 'intro' || ym.G.mode === 'play', null, { timeout: 20000 })
+      await toPlay(q); await steps(q, 1)
+      const pt = await q.evaluate(() => ym.zoneXY('shoulder_l'))
+      for (let i = 0; i < 60; i++) { await q.mouse.click(pt.x, pt.y); await steps(q, 0.12) }
+      const b = await q.evaluate(() => ({ sat: Math.round(ym.G.brain.sat), cur: ym.G.cur }))
+      expect(b.sat < 15, JSON.stringify(b)); return b
+    })
+    await t(`${Y}: 通し・もう一回もエラーなし`, async () => { expect(q.errs.length === 0, q.errs.join('|')) })
+    await q.close()
+  }
+  // 画面に収まる（4サイズ・3言語）
+  for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max']]) {
+    for (const lang of ['ja', 'en', 'ko']) {
+      if (name !== 'small' && lang !== 'ja') continue
+      const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang, Y)
+      const views = {}
+      await steps(q, 0.3); await q.waitForTimeout(800)
+      views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${Y}-${name}-${lang}-title.png` })
+      const ot = await overflow(q)
+      await toPlay(q); await steps(q, 0.5)
+      views.play = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${Y}-${name}-${lang}-play.png` })
+      const op = await overflow(q)
+      const lay = await q.evaluate(() => { const a = document.querySelector('#wipe').getBoundingClientRect(), b = document.querySelector('#bTurn').getBoundingClientRect(); return { wipeR: Math.round(a.right), turnL: Math.round(b.left), wipeW: Math.round(a.width) } })
+      await q.evaluate(() => { for (const k of ['shoulder_l']) ym.dbg.touch(k) })
+      await q.evaluate(() => document.querySelector('#bEnd').click()); await toResult(q, 40)
+      views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${Y}-${name}-${lang}-result.png` })
+      const or = await overflow(q)
+      for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${Y} ${name} ${lang} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
+      await t(`${Y} ${name} ${lang}: はみ出しなし・ワイプとボタンが重ならない・エラーなし`, async () => {
+        for (const o of [ot, op, or]) expect(o.sw <= o.W && !o.bad.length, JSON.stringify(o))
+        expect(lay.wipeR < lay.turnL && lay.wipeW >= 140, JSON.stringify(lay))
+        expect(!q.errs.length, q.errs.join('|'))
+      })
+      await q.close()
+    }
+  }
+}
+// 客はランダムで、前回と違う妖怪が来る
+{
+  const q = await open(browser, {}, '', null)
+  await t('「もう一回」で前回と違う妖怪が来る', async () => {
+    const seen = [await q.evaluate(() => ym.G.cur)]
+    await toPlay(q); await steps(q, 1)
+    for (let i = 0; i < 4; i++) {
+      await q.evaluate(() => document.querySelector('#bEnd').click()); await toResult(q, 40)
+      await q.evaluate(() => document.querySelector('#bAgain').click())
+      await q.waitForFunction(() => ym.G.mode === 'intro' || ym.G.mode === 'play', null, { timeout: 20000 })
+      await toPlay(q); await steps(q, 0.5)
+      seen.push(await q.evaluate(() => ym.G.cur))
+    }
+    expect(seen.every((c, i) => i === 0 || c !== seen[i - 1]) && new Set(seen).size === 3, seen.join(','))
+    return seen
+  })
+  await t('ランダムの通しもエラーなし', async () => { expect(q.errs.length === 0, q.errs.join('|')) })
+  await q.close()
 }
 await browser.close()
 

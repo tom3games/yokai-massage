@@ -144,6 +144,66 @@ export function makeWorld(scene) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false, fog: false }))
   shadow.position.set(0, 1.0, -2.585); W.add(shadow)
 
+  // ---- 見送りの影: 帰る客を、障子の向こうで立ち止まって振り返る妖怪（背を向けて歩く形 → 振り返った形）
+  const figure = (back) => canvasTex(256, 512, (x, w, h) => {
+    x.fillStyle = 'rgba(8,10,18,.92)'
+    // 頭（細長い）とちょんまげ
+    const hx = back ? 138 : 150
+    x.beginPath(); x.ellipse(hx, 100, 27, 47, back ? -0.12 : 0.1, 0, Math.PI * 2); x.fill()
+    x.beginPath(); x.ellipse(back ? 130 : 120, 52, 7, 12, back ? 0.5 : -0.5, 0, Math.PI * 2); x.fill()
+    // 鼻（進む向き = 右。振り返ると左へ出る）
+    x.beginPath(); x.moveTo(back ? 118 : 172, 104); x.lineTo(back ? 100 : 190, 116); x.lineTo(back ? 120 : 170, 124); x.fill()
+    // 猫背の着物
+    x.beginPath(); x.moveTo(120, 138); x.quadraticCurveTo(176, 140, 184, 190); x.lineTo(196, 310); x.lineTo(92, 326); x.lineTo(78, 214); x.quadraticCurveTo(80, 160, 120, 138); x.fill()
+    // 脚（歩幅）
+    x.beginPath(); x.moveTo(104, 316); x.lineTo(132, 316); x.lineTo(96, 470); x.lineTo(70, 466); x.fill()
+    x.beginPath(); x.moveTo(146, 316); x.lineTo(178, 312); x.lineTo(212, 452); x.lineTo(186, 458); x.fill()
+    x.beginPath(); x.ellipse(82, 472, 20, 7, 0, 0, Math.PI * 2); x.fill(); x.beginPath(); x.ellipse(204, 458, 20, 7, 0, 0, Math.PI * 2); x.fill()
+    // 腕と提灯
+    x.lineWidth = 12; x.lineCap = 'round'; x.strokeStyle = 'rgba(8,10,18,.92)'; x.beginPath(); x.moveTo(166, 176); x.lineTo(206, 262); x.stroke()
+    const g = x.createRadialGradient(212, 282, 2, 212, 282, 30); g.addColorStop(0, 'rgba(255,214,140,1)'); g.addColorStop(0.5, 'rgba(255,150,70,.8)'); g.addColorStop(1, 'rgba(255,120,40,0)')
+    x.fillStyle = g; x.beginPath(); x.arc(212, 282, 30, 0, Math.PI * 2); x.fill()
+    if (back) {
+      // 振り返った顔: 黄色い目が2つ、こちら（左）を向く
+      x.fillStyle = 'rgba(255,214,60,1)'
+      x.beginPath(); x.ellipse(128, 96, 5, 3.2, 0.2, 0, Math.PI * 2); x.fill()
+      x.beginPath(); x.ellipse(144, 94, 5, 3.2, -0.1, 0, Math.PI * 2); x.fill()
+    }
+  })
+  const texWalk = figure(false), texLook = figure(true)
+  for (const t of [texWalk, texLook]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+  const fare = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8), new THREE.MeshBasicMaterial({ map: texWalk, transparent: true, opacity: 0, depthWrite: false, fog: false }))
+  fare.position.set(-0.4, 1.0, -2.583); W.add(fare)
+  let F = null
+  function farewell(dur) { F = { t: 0, turn: Math.max(1.2, dur * 0.72), x0: -0.45, pose: 0 } }
+  function farewellTick(dt) {
+    if (!F) return
+    F.t += dt
+    const t = F.t, tt = F.turn
+    const M = fare.material
+    const SP = 0.42
+    let x, look = false, sx = 1, op
+    if (t < tt) { x = F.x0 + SP * t; op = Math.min(1, t / 0.5) * 0.9 }
+    else {
+      const a = t - tt
+      x = F.x0 + SP * tt
+      // 立ち止まる（0.15秒）→ 振り返る（影が一瞬細くなってから開く）→ 少し間を置く → また前を向いて歩き去る
+      if (a < 0.15) { look = false }
+      else if (a < 0.4) { const u = (a - 0.15) / 0.25; sx = Math.abs(1 - 2 * u) * 0.85 + 0.15; look = u > 0.5 }
+      else if (a < 1.9) { look = true; fare.rotation.z = Math.sin(a * 5) * 0.025 }
+      else if (a < 2.15) { const u = (a - 1.9) / 0.25; sx = Math.abs(1 - 2 * u) * 0.85 + 0.15; look = u < 0.5 }
+      else { look = false; x += SP * (a - 2.15) * 1.2 }
+      op = a > 2.5 ? Math.max(0, 1 - (a - 2.5) / 0.9) * 0.9 : 0.9
+      if (a > 3.5) { F = null; M.opacity = 0; return }
+    }
+    M.map = look ? texLook : texWalk
+    M.opacity = op
+    fare.scale.x = sx
+    fare.position.x = x
+    fare.position.y = 1.0 + (look ? 0 : Math.abs(Math.sin(t * 5)) * 0.015)
+    if (!look) fare.rotation.z = 0
+  }
+
   // ---- 人魂（青白い火がゆらゆら漂う）
   const hTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(235,255,255,1)'); g.addColorStop(0.25, 'rgba(120,220,255,.85)'); g.addColorStop(0.6, 'rgba(40,120,220,.25)'); g.addColorStop(1, 'rgba(0,40,120,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h) })
   hTex.wrapS = hTex.wrapT = THREE.ClampToEdgeWrapping
@@ -192,7 +252,9 @@ export function makeWorld(scene) {
       h.tail.position.x = -Math.sin(p * 0.37) * 0.04; h.tail.scale.y = 0.26 + Math.sin(p * 6) * 0.05
     }
     // 障子の影: 待ってから、左から右へゆっくり横切る
+    farewellTick(dt)
     shadowT -= dt
+    if (F) shadowT = Math.max(shadowT, 6)
     if (shadowT < 0) {
       const u = -shadowT / 7
       shadow.position.x = -2.8 + u * 5.6; shadow.position.y = 1.0 + Math.abs(Math.sin(u * 18)) * 0.08
@@ -204,5 +266,5 @@ export function makeWorld(scene) {
     eyeM.opacity = ec > 0.55 && ec < 0.75 ? (Math.sin(t * 2.7) > -0.9 ? 0.9 : 0) : 0
   }
 
-  return { W, bed, pillow, noren, nr, lampLight, table, tick }
+  return { W, bed, pillow, noren, nr, lampLight, table, tick, farewell, farewellState: () => F ? { t: F.t, turn: F.turn } : null, fareInfo: () => ({ on: !!F, look: fare.material.map === texLook, op: fare.material.opacity, x: fare.position.x }) }
 }

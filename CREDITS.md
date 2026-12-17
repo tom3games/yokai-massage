@@ -34,3 +34,6 @@
 - snd/snore.mp3: File:Snoring of old man.ogg / Saaabaaato / CC0
 - snd/jgood.mp3: 85 Short music jingles / Kenney / CC0
 - snd/jbad.mp3: 85 Short music jingles / Kenney / CC0
+- models/female_body.gltf・female_base.jpg・female_normal.jpg: Universal Base Characters（Female）/ Quaternius / CC0（ろくろ首の体。肌の色は読み込み時に塗り替え）
+- voice/r_*.mp3: VOICEVOX:暁記ミタマ（ろくろ首）
+- voice/n_*.mp3: VOICEVOX:夜語トバリ（のっぺらぼう）

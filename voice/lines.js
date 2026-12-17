@@ -1,5 +1,5 @@
-// 河童の声（VOICEVOX ちび式じい）。反応は言葉にしない声、言葉は指示書の台詞と結果のひと言だけ
-window.VOICE_SPK = { kappa: { id: 42, pitch: -0.02 } }
+// 声（VOICEVOX）。河童=ちび式じい／ろくろ首（r_）=暁記ミタマ／のっぺらぼう（n_）=夜語トバリ。反応は言葉にしない声、言葉は指示書の台詞と結果のひと言だけ
+window.VOICE_SPK = { kappa: { id: 42, pitch: -0.02 }, rokuro: { id: 122, pitch: 0.03 }, rokuroAngry: { id: 123, pitch: 0.05 }, nop: { id: 118, pitch: -0.04 } }
 window.VOICE = {
   hello: { f: 'kappa', ja: ['ほっほぉ…'] },
   lie: { f: 'kappa', ja: ['どっこいしょ'] },
@@ -19,4 +19,43 @@ window.VOICE = {
   futsu: { f: 'kappa', ja: ['まぁ、悪くはなかったのう'] },
   fuman: { f: 'kappa', ja: ['もう少し勉強した方がいいんじゃないか？'] },
   gekido: { f: 'kappa', ja: ['二度と来るかあああ！！'] },
+
+  // ろくろ首
+  r_hello: { f: 'rokuro', ja: ['あらぁ…'] },
+  r_lie: { f: 'rokuro', ja: ['んん…'] },
+  r_ahh: { f: 'rokuro', ja: ['あぁ…', 'ふぅ…', 'んん〜…', 'はぁ…'] },
+  r_ahhBig: { f: 'rokuro', ja: ['あぁぁ〜…', 'ふぅぅ〜…', 'んはぁぁ〜…'] },
+  r_press: { f: 'rokuro', ja: ['んぅぅ〜…', 'ふぅぅぅ〜…'] },
+  r_pain: { f: 'rokuro', ja: ['いっ！', 'あっ！', 'やっ！'] },
+  r_tickle: { f: 'rokuro', ja: ['ひゃっ！', 'くすくす…', 'ひゃははっ！'] },
+  r_grumble: { f: 'rokuro', ja: ['むぅ…', 'んん？', 'ちっ…'] },
+  r_angry: { f: 'rokuroAngry', ja: ['……っ！', 'ぐぅぅ…'] },
+  r_plate1: { f: 'rokuroAngry', ja: ['きいいいっ！！'] },
+  r_plate2: { f: 'rokuroAngry', ja: ['きいいいいいっ！！'] },
+  r_yawn: { f: 'rokuro', ja: ['ふあぁぁ…'] },
+  r_sleeptalk: { f: 'rokuro', ja: ['すぅ…すぅ…'] },
+  r_wake: { f: 'rokuro', ja: ['んっ！？'] },
+  r_gokuraku: { f: 'rokuro', ja: ['いやぁ、極楽じゃった。また来るぞい！'] },
+  r_futsu: { f: 'rokuro', ja: ['まぁ、悪くはなかったのう'] },
+  r_fuman: { f: 'rokuro', ja: ['もう少し勉強した方がいいんじゃないか？'] },
+  r_gekido: { f: 'rokuroAngry', ja: ['二度と来るかあああ！！'] },
+  // のっぺらぼう
+  n_hello: { f: 'nop', ja: ['ふぅ…'] },
+  n_lie: { f: 'nop', ja: ['んん…'] },
+  n_ahh: { f: 'nop', ja: ['はぁ…', 'ふぅ…', 'ほぉ…', 'んん…'] },
+  n_ahhBig: { f: 'nop', ja: ['はあぁぁ〜…', 'ほおぉぉ〜…', 'ふうぅぅ〜…'] },
+  n_press: { f: 'nop', ja: ['んんぅぅ〜…', 'ふぅぅぅ〜…'] },
+  n_pain: { f: 'nop', ja: ['ぐっ！', 'うっ！', 'あっ！'] },
+  n_tickle: { f: 'nop', ja: ['くっ…', 'ふふっ…', 'はははっ！'] },
+  n_grumble: { f: 'nop', ja: ['むぅ…', 'ん？', 'ちっ…'] },
+  n_angry: { f: 'nop', ja: ['……っ！', 'ぐぅぅ…'] },
+  n_plate1: { f: 'nop', ja: ['ぎゃあああっ！！'] },
+  n_plate2: { f: 'nop', ja: ['うわああああっ！！'] },
+  n_yawn: { f: 'nop', ja: ['ふあぁぁ…'] },
+  n_sleeptalk: { f: 'nop', ja: ['すぅ…すぅ…'] },
+  n_wake: { f: 'nop', ja: ['んっ！？'] },
+  n_gokuraku: { f: 'nop', ja: ['いやぁ、極楽じゃった。また来るぞい！'] },
+  n_futsu: { f: 'nop', ja: ['まぁ、悪くはなかったのう'] },
+  n_fuman: { f: 'nop', ja: ['もう少し勉強した方がいいんじゃないか？'] },
+  n_gekido: { f: 'nop', ja: ['二度と来るかあああ！！'] },
 }

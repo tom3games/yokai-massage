@@ -287,18 +287,188 @@ export function applyFace(head, ex, t) {
     // browAng: -1 = 内側が下がる（怒り）, +1 = 内側が上がる（困り）
     B.pivot.rotation.z = -B.s * 0.62 * ex.browAng
   }
-  P.jaw.rotation.x = 0.95 * ex.mouth
-  P.beakAnchor.position.y = -R * 0.3 + R * 0.02 * ex.smile
-  P.beakAnchor.scale.x = 1 + 0.06 * ex.smile
+  if (P.jaw) {
+    P.jaw.rotation.x = 0.95 * ex.mouth
+    P.beakAnchor.position.y = -R * 0.3 + R * 0.02 * ex.smile
+    P.beakAnchor.scale.x = 1 + 0.06 * ex.smile
+  }
+  if (P.lips) P.lips.update(ex)
+  if (P.feat && P.faceless) {
+    const r = ex.reveal ?? 1
+    P.feat.visible = r > 0.06
+    P.feat.scale.setScalar(lerp(0.82, 1, Math.min(1, r)))
+  }
   P.wrinkleMat.opacity = ex.wrinkle
   P.blushMat.opacity = ex.blush * 0.9
   const base = P.skinMat.userData.base
-  P.skinMat.color.copy(base).lerp(new THREE.Color('#c23a22'), ex.red * 0.75)
-  P.lidMat.color.copy(P.lidMat.userData.base).lerp(new THREE.Color('#9c2a18'), ex.red * 0.7); P.lidMatL.color.copy(P.lidMat.color)
+  P.skinMat.color.copy(base).lerp(new THREE.Color(P.redTo || '#c23a22'), ex.red * (P.redK ?? 0.75))
+  P.lidMat.color.copy(P.lidMat.userData.base).lerp(new THREE.Color(P.redTo || '#9c2a18'), ex.red * 0.7); P.lidMatL.color.copy(P.lidMat.color)
   P.whiteMat.color.setRGB(1, 1 - ex.red * 0.35, 1 - ex.red * 0.4)
-  P.waterMat.emissiveIntensity = ex.glow * 1.6
-  // お皿の水のゆらぎ
-  P.water.position.y = R * (0.085 + 0.004 * Math.sin(t * 2.2))
+  if (P.waterMat) {
+    P.waterMat.emissiveIntensity = ex.glow * 1.6
+    // お皿の水のゆらぎ
+    P.water.position.y = R * (0.085 + 0.004 * Math.sin(t * 2.2))
+  }
 }
 
-export const NEUTRAL = () => ({ lidU: 0.18, lidL: 0.05, browY: 0, browAng: 0, mouth: 0, smile: 0, red: 0, blush: 0, wrinkle: 0, lookX: 0, lookY: 0, pupil: 1, glow: 0 })
+export const NEUTRAL = () => ({ reveal: 1, lidU: 0.18, lidL: 0.05, browY: 0, browAng: 0, mouth: 0, smile: 0, red: 0, blush: 0, wrinkle: 0, lookX: 0, lookY: 0, pupil: 1, glow: 0 })
+
+// ---------------------------------------------------------------- 人の頭（ろくろ首・のっぺらぼう）
+// o.faceless: 目と口が無い（reveal の間だけ浮かぶ）。o.hair: 'woman' | 'topknot'
+function ribbon(N) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 2 * 3), 3))
+  const idx = []
+  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+  g.setIndex(idx)
+  return g
+}
+export function makeHumanHead(o = {}) {
+  const R = o.R || 0.105
+  const skinCol = new THREE.Color(o.skin || '#e9cdb8')
+  const head = new THREE.Group(); head.name = o.faceless ? 'nopHead' : 'humanHead'
+  const parts = { faceless: !!o.faceless, redTo: '#d4452e', redK: 0.55 }
+  // 頭蓋: 卵形。あごを細く
+  const sk = new THREE.SphereGeometry(R, 64, 48)
+  const p = sk.attributes.position, v = V(0, 0, 0)
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    const nx = v.x / R, ny = v.y / R, nz = v.z / R
+    let sx = 1, sy = 1.07, sz = 1
+    const low = sm(-0.15, -1, ny)
+    sx *= 1 - 0.3 * low; sz *= 1 - 0.18 * low * (nz > 0 ? 1 : 0.4)
+    sz *= 1 + 0.05 * sm(-0.3, -1, nz)
+    p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz)
+  }
+  sk.computeVertexNormals()
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinCol.clone(), roughness: 0.55, map: noiseTex(256, 256, '#ffffff', 0.025, 500, 11), emissive: '#4a3026', emissiveIntensity: 0.45 })
+  skinMat.userData.base = skinCol.clone()
+  const skull = new THREE.Mesh(sk, skinMat); skull.name = 'skull'
+  head.add(skull)
+  parts.skinMat = skinMat; parts.skull = skull
+  // 耳
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(R * 0.2, 16, 12), skinMat); e.scale.set(0.38, 1, 0.7); e.position.set(s * R * 0.97, -R * 0.02, -R * 0.08); head.add(e)
+  }
+  // 顔の部品はひとまとめ（のっぺらぼうは reveal の間だけ見える）
+  const feat = new THREE.Group(); feat.name = 'feat'; head.add(feat)
+  parts.feat = feat
+  // 目
+  const eyeR = R * (o.eyeR || 0.225)
+  const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 })
+  const irisMat = new THREE.MeshStandardMaterial({ color: o.iris || '#4a2c1c', roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#080808', roughness: 0.15, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+  const lidTex = (edgeAtTop) => {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 128
+    const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 8, 128)
+    const g = x.createLinearGradient(0, edgeAtTop ? 0 : 128, 0, edgeAtTop ? 14 : 114)
+    g.addColorStop(0, 'rgba(40,20,20,1)'); g.addColorStop(0.3, 'rgba(60,30,30,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)')
+    x.fillStyle = g; x.fillRect(0, 0, 8, 128)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+  }
+  const lidMat = new THREE.MeshStandardMaterial({ color: skinCol.clone().multiplyScalar(0.97), roughness: 0.6, map: lidTex(false) })
+  const lidMatL = new THREE.MeshStandardMaterial({ color: skinCol.clone().multiplyScalar(0.97), roughness: 0.6, map: lidTex(true) })
+  lidMat.userData.base = lidMat.color.clone()
+  parts.eyes = []
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group()
+    eye.position.set(s * R * 0.4, R * 0.12, R * 0.8)
+    eye.rotation.y = s * 0.3
+    const ball = new THREE.Group()
+    const white = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 28, 20), whiteMat)
+    const iris = new THREE.Mesh(new THREE.CircleGeometry(eyeR * 0.72, 28), irisMat); iris.position.z = eyeR * 0.995
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(eyeR * 0.3, 20), pupilMat); pupil.position.z = eyeR
+    const glint = new THREE.Mesh(new THREE.CircleGeometry(eyeR * 0.1, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' })); glint.position.set(eyeR * 0.18, eyeR * 0.2, eyeR * 1.005)
+    for (const m of [iris, pupil]) {
+      const a = m.geometry.attributes.position
+      for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i); a.setZ(i, Math.sqrt(Math.max(0, eyeR * eyeR - x * x - y * y)) - eyeR * 0.995 + (m === pupil ? 0.0006 : 0)) }
+      m.geometry.computeVertexNormals()
+    }
+    ball.add(white, iris, pupil, glint); eye.add(ball)
+    const lidG = up => new THREE.SphereGeometry(eyeR * 1.1, 28, 14, 0, Math.PI * 2, up ? 0 : Math.PI / 2, Math.PI / 2)
+    const lu = new THREE.Group(), ll = new THREE.Group()
+    lu.add(new THREE.Mesh(lidG(true), lidMat)); ll.add(new THREE.Mesh(lidG(false), lidMatL))
+    eye.add(lu, ll); feat.add(eye)
+    parts.eyes.push({ eye, ball, iris, pupil, glint, lu, ll, s })
+  }
+  parts.whiteMat = whiteMat; parts.irisMat = irisMat; parts.lidMat = lidMat; parts.lidMatL = lidMatL
+  // 眉
+  const hairCol = o.hairCol || '#2b2030'
+  const browMat = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.9 })
+  parts.brows = []
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * R * 0.4, R * 0.42, R * 0.84); pivot.rotation.y = s * 0.32
+    const g = new THREE.CapsuleGeometry(R * 0.035, R * 0.3, 4, 8); g.rotateZ(Math.PI / 2)
+    const a = g.attributes.position
+    for (let i = 0; i < a.count; i++) { const x = a.getX(i); const t = (x * s) / (R * 0.18); a.setY(i, a.getY(i) * (1 - 0.4 * Math.max(0, t))); a.setZ(i, a.getZ(i) * 0.6) }
+    g.computeVertexNormals(); pivot.add(new THREE.Mesh(g, browMat)); feat.add(pivot)
+    parts.brows.push({ pivot, s })
+  }
+  // しわ・赤み
+  const decal = (w, h, draw) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 })
+  }
+  const wrinkleMat = decal(128, 128, (x, w) => { x.strokeStyle = 'rgba(70,30,30,.8)'; x.lineWidth = 6; x.lineCap = 'round'; for (const dx of [-12, 12]) { x.beginPath(); x.moveTo(w / 2 + dx, 34); x.quadraticCurveTo(w / 2 + dx * 0.6, 64, w / 2 + dx, 96); x.stroke() } })
+  const wr = new THREE.Mesh(new THREE.PlaneGeometry(R * 0.28, R * 0.28), wrinkleMat); wr.position.set(0, R * 0.36, R * 1.0); feat.add(wr)
+  const blushMat = decal(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 60); g.addColorStop(0, 'rgba(255,110,120,.8)'); g.addColorStop(1, 'rgba(255,110,120,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h) })
+  parts.blush = []
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(R * 0.5, R * 0.34), blushMat); b.position.set(s * R * 0.55, -R * 0.2, R * 0.86); b.rotation.y = s * 0.6; feat.add(b); parts.blush.push(b) }
+  parts.wrinkleMat = wrinkleMat; parts.blushMat = blushMat
+  // 鼻（ほんの小さく）
+  if (!o.faceless) { const nose = new THREE.Mesh(new THREE.SphereGeometry(R * 0.1, 12, 10), skinMat); nose.scale.set(0.8, 1, 1.1); nose.position.set(0, -R * 0.12, R * 0.98); feat.add(nose); parts.bubbleAnchor = new THREE.Object3D(); parts.bubbleAnchor.position.set(R * 0.03, -R * 0.2, R * 1.02); head.add(parts.bubbleAnchor) }
+  // 口: 上唇・下唇・口の中を帯の板で作り、開き方と口角を毎コマ作り直す
+  const N = 16
+  const lipMat = new THREE.MeshStandardMaterial({ color: o.lip || '#b8484e', roughness: 0.4, side: THREE.DoubleSide })
+  const inMat = new THREE.MeshStandardMaterial({ color: '#2a0709', roughness: 0.8, side: THREE.DoubleSide })
+  const mk = m => { const me = new THREE.Mesh(ribbon(N), m); me.frustumCulled = false; feat.add(me); return me }
+  const upper = mk(lipMat), lower = mk(lipMat), inner = mk(inMat)
+  const y0 = -R * 0.4
+  const setRib = (me, wHalf, yT, yB) => {
+    const a = me.geometry.attributes.position
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * 2 - 1, x = t * wHalf
+      for (let k = 0; k < 2; k++) {
+        const y = k ? yB(t) : yT(t)
+        const z = Math.sqrt(Math.max(0.0004 * R * R, R * R * 1.0 - (x * 0.98) * (x * 0.98) - (y / 1.07) * (y / 1.07))) * 1.012 + R * 0.006
+        a.setXYZ(i * 2 + k, x, y, z)
+      }
+    }
+    a.needsUpdate = true
+  }
+  parts.lips = {
+    update(ex) {
+      const open = Math.min(1, ex.mouth) * R * 0.3
+      const c = (Math.min(1, ex.smile) * 0.1 - Math.min(1, ex.wrinkle) * 0.07 - Math.min(1, ex.red) * 0.03) * R
+      const wH = R * (0.24 + 0.07 * Math.min(1, ex.smile) + 0.05 * Math.min(1, ex.mouth))
+      const yc = t => y0 + c * t * t
+      const od = t => open * (1 - 0.55 * t * t)
+      setRib(upper, wH, t => yc(t) + R * 0.035, t => yc(t))
+      setRib(lower, wH * 0.92, t => yc(t) - od(t), t => yc(t) - od(t) - R * 0.06)
+      setRib(inner, wH * 0.97, t => yc(t), t => yc(t) - od(t))
+      inner.visible = open > R * 0.01
+    },
+  }
+  parts.lips.update({ mouth: 0, smile: 0, wrinkle: 0, red: 0 })
+  // 髪
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.6, side: THREE.DoubleSide })
+  const hairG = new THREE.Group(); hairG.name = 'hair'
+  const cap = (r, phiS, phiL, thS, thL) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 28, phiS, phiL, thS, thL), hairMat); m.scale.y = 1.07; m.castShadow = true; return m }
+  if (o.hair === 'woman') {
+    hairG.add(cap(R * 1.06, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * 0.62))
+    hairG.add(cap(R * 1.045, Math.PI / 2 - 1.0, 2.0, 0, Math.PI * 0.3))
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(R * 0.36, 20, 14), hairMat); bun.position.set(0, R * 1.04, -R * 0.34); hairG.add(bun)
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.015, R * 0.015, R * 0.8, 6), new THREE.MeshStandardMaterial({ color: '#d9b44a', metalness: 0.6, roughness: 0.3 })); pin.rotation.z = 1.2; pin.position.set(0, R * 1.05, -R * 0.34); hairG.add(pin)
+  } else {
+    // ちょんまげ: 頭のてっぺんは剃って、横と後ろの髪を束ねる
+    hairG.add(cap(R * 1.05, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, Math.PI * 0.36, Math.PI * 0.3))
+    const knot = new THREE.Mesh(new THREE.CapsuleGeometry(R * 0.11, R * 0.4, 6, 12), hairMat); knot.position.set(0, R * 1.18, -R * 0.3); knot.rotation.x = -0.9; hairG.add(knot)
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(R * 0.12, R * 0.025, 6, 16), new THREE.MeshStandardMaterial({ color: '#d9d3c3', roughness: 0.7 })); tie.position.set(0, R * 1.05, -R * 0.24); tie.rotation.x = -0.9 + Math.PI / 2; hairG.add(tie)
+  }
+  head.add(hairG)
+  parts.hairG = hairG
+  head.userData.parts = parts
+  head.userData.R = R
+  return head
+}

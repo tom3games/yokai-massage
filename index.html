@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>妖怪たちのマッサージ屋さん｜河童の顔を見ながら揉むブラウザゲーム</title>
-<meta name="description" content="妖怪専門のもみ処で、河童をマッサージするブラウザゲーム。体をタップして揉み、長押しで指圧。左下の顔ワイプで表情を見ながら、気持ちいい場所とリズムを探します。頭のお皿だけは絶対に触ってはいけません。">
+<title>妖怪たちのマッサージ屋さん｜妖怪の顔を見ながら揉むブラウザゲーム</title>
+<meta name="description" content="妖怪専門のもみ処で、河童・ろくろ首・のっぺらぼうをマッサージするブラウザゲーム。体をタップして揉み、長押しで指圧。左下の顔ワイプで様子を見ながら、気持ちいい場所とリズムを探します。妖怪ごとに、絶対に触ってはいけない所があります。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="妖怪たちのマッサージ屋さん">
-<meta property="og:description" content="河童の顔を見ながら揉む。お皿だけは触るな。">
-<meta property="og:image" content="https://tom3games.com/play/yokai-massage/og.png?v=4">
+<meta property="og:description" content="河童・ろくろ首・のっぺらぼうの顔を見ながら揉む。触ってはいけない所がある。">
+<meta property="og:image" content="https://tom3games.com/play/yokai-massage/og.png?v=5">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://tom3games.com/play/yokai-massage/">
@@ -131,6 +131,31 @@ html[lang=en] #rRank{font-size:12.5px;letter-spacing:-.01em}
 #bShare{height:56px;width:56px;border-radius:8px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center}
 #bShare svg{width:22px;height:22px}
 
+
+/* こりの場所の線画（結果・図鑑）。見つけた所だけ印が出る */
+#zkRow{display:flex;gap:10px;align-items:center}
+#silWrap{flex:none;width:60px;text-align:center;color:rgba(239,230,210,.6)}
+#silBox svg{display:block;width:100%;height:auto;max-height:92px;margin:0 auto;overflow:visible}
+#silCap{font-size:10px;font-weight:700;line-height:1.2;margin-top:2px}
+#silCap b{color:#e8c77a}
+.mk{fill:#e8c77a;stroke:#1d1712;stroke-width:1.2}
+.mk.fr{animation:mkp 1.1s ease-in-out 3}
+@keyframes mkp{50%{r:7;fill:#fff1c4}}
+#zukanList{flex:1;min-width:0;grid-template-columns:repeat(3,1fr)}
+#zukanList li{font-size:10.5px}
+.chip{font:inherit}
+button.chip{color:inherit}
+#zkTabs{display:flex;gap:6px;margin-bottom:12px}
+#zkTabs button{flex:1;height:36px;border-radius:18px;border:1px solid rgba(29,23,18,.3);font-size:12px;font-weight:900;color:#1d1712;background:rgba(29,23,18,.06)}
+#zkTabs button.on{background:var(--indigo);color:#efe6d2;border-color:var(--indigo)}
+#zkBody{display:flex;gap:12px;align-items:flex-start}
+#zkSilWrap{flex:none;width:104px;text-align:center;color:#1d1712}
+#zkSil svg{display:block;width:100%;height:auto;overflow:visible}
+#zkSilCap{font-size:11px;font-weight:900;margin-top:4px}
+#zkList{list-style:none;flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#zkList li{min-height:34px;border-radius:4px;border:1px dashed rgba(29,23,18,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:rgba(29,23,18,.4);text-align:center;line-height:1.15;padding:2px 4px}
+#zkList li.got{border:1px solid rgba(29,23,18,.55);color:#1d1712;background:rgba(29,23,18,.06)}
+#zk .mk{stroke:#fff6e0}
 .ovl{position:fixed;inset:0;z-index:20;background:rgba(10,7,5,.62);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto}
 .ovl .in{width:min(420px,100%);max-height:calc(100% - 32px);overflow:auto;border-radius:6px;background:var(--paper);color:var(--ink);padding:20px 18px 16px;box-shadow:0 14px 34px rgba(0,0,0,.55)}
 .ovl h3{font:900 20px var(--ser);margin-bottom:12px}
@@ -174,7 +199,7 @@ html[lang=en] #rRank{font-size:12.5px;letter-spacing:-.01em}
       <button id="bStart"><span>施術をはじめる</span></button>
       <div id="tRow">
         <button id="bHow" class="chip pe" aria-label="how"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg></button>
-        <span class="chip"><span id="zukanH">河童の反応</span><b id="zukanN">0 / 8</b></span>
+        <button id="bZukan" class="chip pe"><span id="zukanH">河童の反応</span><b id="zukanN">0 / 8</b></button>
       </div>
     </div>
   </div>
@@ -205,7 +230,7 @@ html[lang=en] #rRank{font-size:12.5px;letter-spacing:-.01em}
         <div id="rStats"><span><span id="rSatL">満足度</span><b id="rSat">0%</b></span><span><span id="rAngerL">怒り</span><b id="rAnger">なし</b></span><span hidden><span id="rTipL"></span></span></div>
       </div>
     </div>
-    <div id="zukan"><div id="zukanT"><span id="zukanTx"></span><span id="zukanCount"></span></div><ul id="zukanList"></ul></div>
+    <div id="zukan"><div id="zukanT"><span id="zukanTx"></span><span id="zukanCount"></span></div><div id="zkRow"><div id="silWrap"><div id="silBox"></div><p id="silCap"><span id="silT"></span> <b id="silN"></b></p></div><ul id="zukanList"></ul></div></div>
     <div id="endBtns" data-ad-anchor>
       <button id="bAgain">もう一回</button>
       <a id="bShare" class="pe" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.3l4.4 5.9zm-1.1 16.2h1.7L7.4 4.7H5.5z"/></svg></a>
@@ -213,6 +238,9 @@ html[lang=en] #rRank{font-size:12.5px;letter-spacing:-.01em}
   </div>
 </section>
 
+<div id="zk" class="ovl" hidden>
+  <div class="in"><h3 id="zkH"></h3><div id="zkTabs"></div><div id="zkBody"><div id="zkSilWrap"><div id="zkSil"></div><p id="zkSilCap"></p></div><ul id="zkList"></ul></div><button id="zkX" class="x">閉じる</button></div>
+</div>
 <div id="how" class="ovl" hidden>
   <div class="in"><h3 id="howH">遊び方</h3><ul id="howBody"></ul><p id="howCred"></p><button id="howX" class="x">閉じる</button></div>
 </div>
@@ -243,11 +271,11 @@ window.__jsUp = true;
   setTimeout(function(){var l=document.getElementById('loading');if(l&&!window.__ymReady){l.querySelector('p').textContent='もう少しお待ちください'}},12000);
 })();
 </script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=4","three/addons/":"./vendor/addons/"}}</script>
-<script src="data.js?v=4"></script>
-<script src="voice/lines.js?v=4"></script>
-<script src="sfx.js?v=4"></script>
-<script type="module" src="js/main.js?v=4"></script>
-<script src="support.js?v=4" data-ja="きゅうり" data-en="a cucumber" data-ko="오이"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=5","three/addons/":"./vendor/addons/"}}</script>
+<script src="data.js?v=5"></script>
+<script src="voice/lines.js?v=5"></script>
+<script src="sfx.js?v=5"></script>
+<script type="module" src="js/main.js?v=5"></script>
+<script src="support.js?v=5" data-ja="きゅうり" data-en="a cucumber" data-ko="오이"></script>
 </body>
 </html>

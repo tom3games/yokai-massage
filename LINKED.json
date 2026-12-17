@@ -1,11 +1,71 @@
 {
   "_": "一緒に変わる物。片方を直したら、もう片方も見る",
   "groups": [
-    { "what": "版の印 ?v=", "where": ["index.html の data.js・voice/lines.js・sfx.js・js/main.js", "js/main.js と js/kappa.js の import"] },
-    { "what": "お皿の怒りの台詞", "where": ["data.js の plateBurst（ja・en・ko）", "voice/lines.js の plate1・plate2", "art/make-voice.mjs"] },
-    { "what": "結果のひと言", "where": ["data.js の COMMENT", "voice の gokuraku・futsu・fuman・gekido", "js/brain.js の result の rank"] },
-    { "what": "図鑑の8項目", "where": ["data.js の zukan", "js/brain.js の found.add", "verify.mjs"] },
-    { "what": "OGP の文", "where": ["index.html の og:title・og:description", "og.mjs", "portal の games.mjs・alts.mjs・en.mjs"] },
-    { "what": "部位の名前", "where": ["data.js の zones", "js/main.js の zoneAt", "verify.mjs と tools/play.mjs の zoneXY"] }
+    {
+      "what": "版の印 ?v=",
+      "where": [
+        "index.html の data.js・voice/lines.js・sfx.js・js/main.js・importmap・og.png",
+        "js/main.js・js/kappa.js・js/bodies.js・js/world.js の import（全部 ?v=5）"
+      ]
+    },
+    {
+      "what": "怒りの台詞（妖怪ごと）",
+      "where": [
+        "data.js の TXT.<lang>.y.<id>.burst・rage（ja・en・ko）",
+        "voice/lines.js の plate1・plate2（河童）・r_plate1/2（ろくろ首）・n_plate1/2（のっぺらぼう）",
+        "art/make-voice.mjs"
+      ]
+    },
+    {
+      "what": "結果のひと言",
+      "where": [
+        "data.js の COMMENT",
+        "voice の gokuraku・futsu・fuman・gekido",
+        "js/brain.js の result の rank"
+      ]
+    },
+    {
+      "what": "図鑑の8項目（妖怪ごと）",
+      "where": [
+        "data.js の YOKAI.<id>.zukan（kappa・rokuro・nopperabo）",
+        "js/brain.js の found.add（id は共通: gokuraku・sleep・sleeptalk・knot・tickle・pain・plate・storm）",
+        "verify.mjs"
+      ]
+    },
+    {
+      "what": "OGP の文",
+      "where": [
+        "index.html の og:title・og:description",
+        "og.mjs",
+        "portal の games.mjs・alts.mjs・en.mjs"
+      ]
+    },
+    {
+      "what": "部位の名前",
+      "where": [
+        "data.js の zones と knots・marks",
+        "js/main.js の zoneAt（首は neckBase・neckMid・neckTop、のっぺらぼうの顔は face）",
+        "verify.mjs と tools/play.mjs の zoneXY"
+      ]
+    },
+    {
+      "what": "こりの場所の線画",
+      "where": [
+        "data.js の YOKAI.<id>.knots と marks（線画の上の座標）",
+        "js/main.js の silhouette（体の形・各妖怪の頭と首）",
+        "index.html の #silBox と #zkSil",
+        "localStorage ym_knots_<id>"
+      ]
+    },
+    {
+      "what": "妖怪を足す時",
+      "where": [
+        "data.js の YOKAI.<id> と TXT.<lang>.y.<id>",
+        "voice/lines.js（接頭辞 r_ n_ 形式）と art/make-voice.mjs",
+        "js/bodies.js の体（頭は js/face.js の makeHumanHead）と js/main.js の MAKERS・IDS・forbiddenRage",
+        "tools/sim.mjs の GOOD と verify.mjs の NAMES・ZONES",
+        "見送りの影は js/world.js の farewell（全員共通）"
+      ]
+    }
   ]
 }

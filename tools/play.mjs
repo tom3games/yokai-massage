@@ -10,7 +10,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
 const p = await ctx.newPage()
 const errs = []; p.on('pageerror', e => errs.push('PE ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()) }); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()) })
-await p.goto(`http://localhost:${PORT}/index.html?lang=ja`)
+await p.goto(`http://localhost:${PORT}/index.html?lang=ja${process.env.Y ? '&yokai=' + process.env.Y : ''}`)
 await p.waitForFunction('window.__ymReady', null, { timeout: 60000 })
 await p.click('#bStart')
 await p.waitForFunction('ym.G.mode==="play"', null, { timeout: 20000 })

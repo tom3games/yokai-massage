@@ -1,10 +1,11 @@
 // 妖怪たちのマッサージ屋さん（河童）: 本体
 import * as THREE from 'three'
-import { setupLook, useRoomEnvironment } from '../look.js?v=4'
-import { makeKappa, rootFor } from './kappa.js?v=4'
-import { applyFace, NEUTRAL } from './face.js?v=4'
-import { makeWorld, BED } from './world.js?v=4'
-import { makeBrain } from './brain.js?v=4'
+import { setupLook, useRoomEnvironment } from '../look.js?v=5'
+import { makeKappa, rootFor } from './kappa.js?v=5'
+import { makeRokuro, makeNopperabo } from './bodies.js?v=5'
+import { applyFace, NEUTRAL } from './face.js?v=5'
+import { makeWorld, BED } from './world.js?v=5'
+import { makeBrain } from './brain.js?v=5'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
@@ -14,7 +15,9 @@ const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
 const $ = s => document.querySelector(s)
 const isTouch = matchMedia('(pointer:coarse)').matches
 const qs = new URLSearchParams(location.search)
-const PROFILE = window.YOKAI.kappa
+let PROFILE = window.YOKAI.kappa
+const IDS = ['kappa', 'rokuro', 'nopperabo']
+const FORCE = IDS.includes(qs.get('yokai')) ? qs.get('yokai') : null
 
 // ---------------------------------------------------------------- 言語
 const LANGS = ['ja', 'en', 'ko']
@@ -52,7 +55,7 @@ scene.add(faceLight)
 // ---------------------------------------------------------------- 状態
 const G = {
   mode: 'loading', // loading → title → intro → play → ending → result
-  t: 0, playT: 0, timeLeft: PROFILE.time,
+  t: 0, playT: 0, timeLeft: PROFILE.time, cur: 'kappa',
   pose: 'stand', kap: null, brain: null,
   ex: NEUTRAL(), exT: NEUTRAL(),
   seq: null, // 演出の台本
@@ -84,7 +87,7 @@ function voice(k, o = {}) {
   if (!o.force && now - lastVoice < (o.gap ?? 1.1)) return
   lastVoice = now
   voiceBusyUntil = now + (o.hold ?? 0.6)
-  window.Snd.play('v_' + k, { vol: o.vol ?? 1, jitter: o.jitter ?? 0.03 })
+  window.Snd.play('v_' + (PROFILE.voice || '') + k, { vol: o.vol ?? 1, jitter: o.jitter ?? 0.03 })
 }
 const sfx = (k, o = {}) => window.Snd.play(k, { vol: o.vol ?? 0.7, rate: o.rate, jitter: o.jitter ?? 0.07 })
 
@@ -113,6 +116,7 @@ const camNow = { p: CAMS.title.p.clone(), t: CAMS.title.t.clone() }
 let camGoal = CAMS.title
 const exitGoal = { p: V(0, 0, 0), t: V(0, 0, 0) }
 function updateCam(dt) {
+  if (G.camOv) { cam.position.copy(G.camOv.p); cam.lookAt(G.camOv.t); return }
   let goal = camGoal === CAMS.play && W / H > 0.62 ? CAMS.playWide : camGoal
   if (camGoal === CAMS.exit && K) {
     // 帰っていく河童を追う（斜め後ろの高め）
@@ -132,8 +136,43 @@ function updateCam(dt) {
   cam.lookAt(camNow.t)
 }
 
-// ---------------------------------------------------------------- 河童
+// ---------------------------------------------------------------- 客（河童・ろくろ首・のっぺらぼう）
 let K = null
+const MAKERS = { kappa: makeKappa, rokuro: makeRokuro, nopperabo: makeNopperabo }
+const BODIES = {}, LOADING = {}
+function loadYokai(id, onP) {
+  return LOADING[id] || (LOADING[id] = MAKERS[id](onP).then(k => {
+    BODIES[id] = k
+    k.root.visible = false
+    for (const o of k.extra || []) o.visible = false
+    scene.add(k.root)
+    for (const o of k.extra || []) scene.add(o)
+    return k
+  }))
+}
+function showK(v) { K.root.visible = v; for (const o of K.extra || []) o.visible = v }
+const lastGuest = () => { try { return localStorage.getItem('ym_last') } catch (e) { return null } }
+function pickNext(prev) {
+  if (FORCE) return FORCE
+  const c = IDS.filter(i => i !== prev)
+  return c[Math.floor(Math.random() * c.length)]
+}
+function useYokai(id) {
+  const k = BODIES[id]
+  if (K && K !== k) showK(false)
+  K = k; G.kap = k; G.cur = id; PROFILE = window.YOKAI[id]
+  hitTargets = k.hit || [k.mesh, k.head, k.shell, k.towel]
+  const P = k.head.userData.parts
+  const anchor = P.beakU || P.bubbleAnchor
+  bubble.removeFromParent()
+  if (anchor) { anchor.add(bubble); bubble.position.set(P.beakU ? 0.03 : 0, 0, P.beakU ? k.head.userData.R * 0.5 : 0.005) }
+  if (k.st) { k.st.stretch = 0; k.st.script = null; k.st.init = false; k.st.hinit = false; k.st.wob = 0; k.st.t = 0; k.st.flipAt = 12 }
+  K.rig.apply(K.poses.stand)
+  const t = T()
+  G.ex = NEUTRAL()
+  if (k.kind === 'nopperabo') G.ex.reveal = 0
+  setTexts()
+}
 const anim = {
   from: null, to: null, f: 0, dur: 1, // 姿勢の混ぜ
   rootFrom: { p: V(0, 0, 0), q: new THREE.Quaternion() }, rootTo: { p: V(0, 0, 0), q: new THREE.Quaternion() },
@@ -195,6 +234,7 @@ function onTouchReact(kind, zone, side) {
 let blinkT = 2, blinkV = 0, lookT = 0, lookGoal = { x: 0, y: 0 }
 function faceTarget(dt) {
   const B = G.brain, e = NEUTRAL()
+  if (K.kind === 'nopperabo') { e.reveal = 0; return e }
   if (!B) {
     e.lidU = 0.15; e.smile = 0.15
     return e
@@ -243,6 +283,8 @@ function updateFace(dt) {
   const shown = { ...G.ex }
   if (!(G.seq && G.seq.noBlink)) shown.lidU = Math.max(shown.lidU, Math.sin(blinkV * Math.PI) * 0.95)
   applyFace(K.head, shown, G.t)
+  const rm = K.mesh.material.userData.red
+  if (rm) rm.value = clamp(G.ex.red)
 }
 
 // ---------------------------------------------------------------- 粒（水しぶき・汗・鼻ちょうちん）
@@ -296,18 +338,25 @@ function zoneAt(cx, cy) {
   const local = K.root.worldToLocal(h.point.clone())
   const side = local.x > 0 ? 'l' : 'r'
   let p = o, name = ''
-  while (p && p !== K.root) { if (['plate', 'hair', 'shell', 'shellRim', 'towel', 'kappaHead'].includes(p.name)) { name = p.name; break } p = p.parent }
+  while (p && p !== K.root && p.parent) { if (['plate', 'hair', 'shell', 'shellRim', 'towel', 'kappaHead', 'humanHead', 'nopHead', 'neckTube'].includes(p.name)) { name = p.name; break } p = p.parent }
   let zone
   if (name === 'plate') zone = 'plate'
   else if (name === 'hair') zone = 'hair'
   else if (name === 'shellRim') zone = 'shellRim'
   else if (name === 'shell') {
     const sl = K.shell.worldToLocal(h.point.clone())
-    const g = K.shell.geometry.parameters
     const r = Math.hypot(sl.x / 0.215, sl.z / 0.31)
     zone = r > 0.72 ? 'shellRim' : 'shell'
   } else if (name === 'towel') zone = 'hip'
   else if (name === 'kappaHead') zone = 'face'
+  else if (name === 'humanHead' || name === 'nopHead') {
+    // 顔は前の側だけ。後ろ・てっぺんは髪
+    const hl = K.head.worldToLocal(h.point.clone())
+    zone = hl.z > K.head.userData.R * 0.2 ? 'face' : 'hair'
+  } else if (name === 'neckTube') {
+    const u = K.neckU(h.point)
+    zone = u < 0.34 ? 'neckBase' : u < 0.8 ? 'neckMid' : 'neckTop'
+  }
   else if (o === K.mesh) {
     const b = domBone(K.mesh, h.face)
     const prone = G.pose === 'prone'
@@ -343,25 +392,42 @@ function showRing(pt, hold) {
 // ---------------------------------------------------------------- 入力
 let down = null
 canvas.addEventListener('pointerdown', e => {
+  if (G.mode === 'ending' && G.leaving && !G.skipped) { G.skipped = true; anim.walk = null; anim.extra = []; showK(false); wipe(false); G.seq = null; later(0.2, () => showResult(G.brain.result())); return }
   if (G.mode !== 'play' || G.seq) return
   window.Snd.init()
   const z = zoneAt(e.clientX, e.clientY)
   if (!z) return
-  down = { z, t0: G.t, id: e.pointerId, x: e.clientX, y: e.clientY }
+  down = { z, t0: G.t, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, neck: G.cur === 'rokuro' && /^neck/.test(z.zone) }
   G.holdZone = PROFILE.zones[z.zone] || {}
   G.holdOn = true; G.holdT = 0
   showRing(z.point, true)
   hintSeen()
   // お皿は触れた瞬間（離すのを待たない）
-  if (z.zone === 'plate') { release(true) }
+  if ((PROFILE.zones[z.zone] || {}).forbidden) { release(true) }
 })
 function release(force) {
   if (!down) return
-  const hold = force ? 0 : G.t - down.t0
-  const z = down.z
+  let hold = force ? 0 : G.t - down.t0
+  let z = down.z
+  // 首をなぞった: ゆっくりは普通に揉む扱い、少し速いと乱暴（嫌）、素早いのは pointermove で激怒にしてある
+  if (down.neck && !force) {
+    const d = Math.hypot(down.lx - down.x, down.ly - down.y)
+    if (d > 22) { hold = 0; if (d / Math.max(0.05, G.t - down.t0) > 140) z = { ...z, zone: 'neckRough' } }
+  }
   down = null; G.holdOn = false
   doTouch(z, hold)
 }
+// 首を指で素早く引っ張る（なぞる・はじく）と激怒。ゲーム内の時間で測る
+addEventListener('pointermove', e => {
+  if (!down || !down.neck || G.mode !== 'play') return
+  down.lx = e.clientX; down.ly = e.clientY
+  const d = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+  if (d > 46 && d / Math.max(0.001, G.t - down.t0) > 520) {
+    const z = { zone: 'pull', side: 'l', point: down.z.point }
+    down = null; G.holdOn = false
+    doTouch(z, 0)
+  }
+})
 addEventListener('pointerup', () => release(false))
 addEventListener('pointercancel', () => { down = null; G.holdOn = false })
 
@@ -373,17 +439,20 @@ function doTouch(z, hold) {
   const press = hold >= 0.35
   // 音: 叩く音は肌の湿り（河童）と手の音を重ねる
   if (z.zone === 'shell') sfx('knock', { vol: 0.8 })
-  else if (z.zone !== 'plate') { sfx(press ? 'rub' : 'pat', { vol: press ? 0.6 : 0.45 }); sfx('wet', { vol: 0.32 }) }
+  else if (!(PROFILE.zones[z.zone] || {}).forbidden) { sfx(press ? 'rub' : 'pat', { vol: press ? 0.6 : 0.45 }); sfx('wet', { vol: 0.32 }) }
   if (Math.random() < 0.25) sfx('creak', { vol: 0.25 })
   showRing(z.point, false)
+  if (K.st) K.st.wob = Math.max(K.st.wob, 0.25)
   for (const e of evs) handleEvent(e, z, press)
   G.lastTouch = { zone: z.zone, hold, t: G.t }
 }
 
 function handleEvent(e, z, press) {
   const s = z.side
+  // ろくろ首: 首を揉むと気持ちよさで少し伸びる
+  if (K.st && (e.type === 'great' || e.type === 'good') && /^neck(Base|Mid)/.test(z.zone)) { K.st.stretch = Math.min(1, K.st.stretch + (e.type === 'great' ? 0.12 : 0.07)); K.st.wob = 0.8; sfx('creak', { vol: 0.3 }) }
   switch (e.type) {
-    case 'plate': plateRage(); break
+    case 'plate': forbiddenRage(); break
     case 'great':
       onTouchReact('great', z.zone, s)
       voice(press ? 'press' : 'ahhBig', { gap: 1.4 })
@@ -453,6 +522,7 @@ function sprayPlate(n) {
 }
 // 怒りが頂点（地雷以外）
 function stormOut() {
+  if (G.cur !== 'kappa') return G.cur === 'rokuro' ? rokuroRage(true) : nopRage(true)
   G.mode = 'rage'
   hud(false)
   window.Snd.duck(0.05, 6)
@@ -463,19 +533,120 @@ function stormOut() {
     [1.6, () => { jumpOff(false) }],
   ]
 }
+
+function forbiddenRage() { if (G.cur === 'rokuro') rokuroRage(false); else if (G.cur === 'nopperabo') nopRage(false); else plateRage() }
+
+// ---------------------------------------------------------------- ろくろ首の怒り
+// 固まる → 顔がこちらを振り向く → 首が異常な長さまで伸びてカメラの近くまで迫る → 画面の外から怒鳴る → 首で威嚇 → 縮んで帰る
+const _cd = V(0, 0, 0), _cu = V(0, 0, 0), _cr = V(0, 0, 0), _hp0 = V(0, 0, 0)
+function camAxes() { cam.updateMatrixWorld(); cam.getWorldDirection(_cd); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cr.set(1, 0, 0).applyQuaternion(cam.quaternion) }
+function rokuroRage(short) {
+  G.mode = 'rage'; G.holdOn = false; hud(false)
+  window.Snd.duck(0.02, 10)
+  G.react.length = 0
+  const skip = short ? 1.7 : 0
+  const faceA = { ...NEUTRAL(), lidU: 0.1, lidL: 0.02, pupil: 0.85 }
+  const faceB = { ...NEUTRAL(), lidU: 0, lidL: 0, pupil: 0.5, browY: 0.6, browAng: -0.4, red: 0.3 }
+  const faceC = { ...NEUTRAL(), lidU: 0, lidL: 0, pupil: 0.4, browAng: -1, browY: -0.2, wrinkle: 1, red: 0.85, mouth: 0.35 }
+  const faceD = { ...faceC, red: 1, mouth: 1 }
+  G.seq = { face: short ? faceC : faceA, snap: false, noBlink: true, frozen: K.rig.snap(), start: G.t, i: 0 }
+  const S = G.seq
+  const ease2 = u => u < 0 ? 0 : u > 1 ? 1 : ease(u)
+  const tmp = V(0, 0, 0), toCam = V(0, 0, 1), Hp = V(0, 0, 0), Hq = V(0, 0, 0)
+  // 首の台本: ts は台本の頭からの秒
+  K.st.script = (dt) => {
+    const ts = G.t - S.start + skip
+    camAxes()
+    const rest = K.st.rest
+    if (!rest) return null
+    K.head.getWorldPosition(_hp0)
+    toCam.subVectors(cam.position, _hp0).normalize()
+    if (ts < 0.9) return null
+    if (ts < 1.7) return { keep: true, fwd: toCam.clone(), up: V(0, 0, 1), hrate: 18 }
+    const base = rest.base
+    const bulge = (H, f, i, amp) => tmp.lerpVectors(base, H, f).clone().add(_cr.clone().multiplyScalar(Math.sin(ts * 5.2 + i * 1.7) * amp)).add(_cu.clone().multiplyScalar(Math.sin(Math.PI * f) * amp * 1.4))
+    let H
+    const Hcam = cam.position.clone().addScaledVector(_cd, 0.56).addScaledVector(_cu, -0.05)
+    const Hoff = cam.position.clone().addScaledVector(_cd, 0.9).addScaledVector(_cu, 1.55)
+    const ctr = cam.position.clone().addScaledVector(_cd, 1.15)
+    let amp = 0.2, rate = 9, hrate = 12
+    if (ts < 3.0) { H = rest.H.clone().lerp(Hcam, ease2((ts - 1.7) / 1.3)); amp = 0.05 + 0.22 * ease2((ts - 1.7) / 1.3) }
+    else if (ts < 3.7) { H = Hcam.clone(); H.x += Math.sin(ts * 40) * 0.012; H.y += Math.cos(ts * 33) * 0.012; amp = 0.1; rate = 14 }
+    else if (ts < 4.6) { H = Hcam.clone().lerp(Hoff, ease2((ts - 3.7) / 0.5)); amp = 0.28; rate = 13 }
+    else if (ts < 6.4) {
+      const w = ts - 4.6
+      Hp.copy(ctr).addScaledVector(_cr, Math.sin(w * 3.4) * 0.8).addScaledVector(_cu, 0.12 + 0.28 * Math.cos(w * 2.3))
+      H = Hoff.clone().lerp(Hp, ease2(w / 0.4))
+      if (ts > 6.0) H.lerp(Hcam.clone().addScaledVector(_cd, 0.05), ease2((ts - 6.0) / 0.3))
+      amp = 0.3; rate = 10
+    } else return null
+    const c = [bulge(H, 0.22, 0, amp), bulge(H, 0.5, 1, amp * 1.2), bulge(H, 0.78, 2, amp)]
+    return { H, c, fwd: toCam.clone(), up: _cu.clone(), rate, hrate, free: true }
+  }
+  const steps = [
+    [0.0, () => { sfx('bub', { vol: 0.35, rate: 0.6 }) }],
+    [0.9, () => { S.snap = true; S.face = faceB; sfx('taiko', { vol: 0.8 }); G.shake = 0.4; G.wipeZoom = 0.3 }],
+    [1.7, () => { S.snap = false; S.face = faceC; sfx('creak', { vol: 1 }); sfx('rub', { vol: 0.8, rate: 0.7 }) }],
+    [2.3, () => { sfx('creak', { vol: 0.9, rate: 0.8 }); G.wipeZoom = 0.4 }],
+    [3.0, () => { S.snap = true; S.face = faceD; voice('plate1', { force: true, vol: 1 }); burst(T().y[G.cur].burst[0]); G.shake = 1; sfx('taiko', { vol: 1 }); G.wipeZoom = 0.55 }],
+    [3.9, () => { voice('plate2', { force: true, vol: 1 }); burst(T().y[G.cur].burst[1]); G.shake = 0.9; sfx('taiko', { vol: 0.9 }) }],
+    [4.9, () => { voice('angry', { force: true }); sfx('creak', { vol: 0.8 }) }],
+    [5.5, () => { sfx('rub', { vol: 0.8, rate: 0.6 }); G.shake = 0.3 }],
+    [6.1, () => { voice('gekido', { force: true }); G.shake = 0.7 }],
+    [6.6, () => { K.st.script = null; S.frozen = null; jumpOff(false) }],
+  ].filter(([t]) => t >= skip).map(([t, f]) => [t - skip, f])
+  S.steps = steps
+  if (short) { S.face = faceC; G.wipeZoom = 0.4 }
+}
+
+// ---------------------------------------------------------------- のっぺらぼうの怒り
+// 固まる → 顔の無い頭がじわじわこちらを向く → 震える → 一瞬だけ目と口が浮かんで叫ぶ → 顔が消え、頭を抱えて帰る
+function nopRage(short) {
+  G.mode = 'rage'; G.holdOn = false; hud(false)
+  window.Snd.duck(0.02, 10)
+  G.react.length = 0
+  const skip = short ? 2.6 : 0
+  const none = { ...NEUTRAL(), reveal: 0 }
+  const peak = { ...NEUTRAL(), reveal: 1, lidU: 0, lidL: 0, pupil: 0.3, browAng: -1, browY: 0.4, wrinkle: 1, red: 1, mouth: 1 }
+  G.seq = { face: none, snap: false, noBlink: true, frozen: K.rig.snap(), start: G.t, i: 0, faceUp: short ? 1 : 0 }
+  const S = G.seq
+  S.frame = ts => {
+    const t2 = ts + skip
+    if (S.frozen) S.faceUp = ease(clamp((t2 - 0.5) / 1.7))
+  }
+  const steps = [
+    [0.0, () => { sfx('bub', { vol: 0.3, rate: 0.5 }) }],
+    [0.5, () => { G.wipeZoom = 0.3; sfx('creak', { vol: 0.8, rate: 0.7 }) }],
+    [1.3, () => { sfx('creak', { vol: 0.8, rate: 0.6 }) }],
+    [2.2, () => { react('spine_03', Y, 4, 1.0, 'shake'); react('clavicle_l', Z, 10, 1.0, 'hold'); react('clavicle_r', Z, -10, 1.0, 'hold'); window.Snd.duck(0.01, 9) }],
+    [3.0, () => {
+      S.snap = true; S.face = { ...peak }; S.frozen = null; S.faceUp = 0
+      voice('plate1', { force: true, vol: 1 }); burst(T().y[G.cur].burst[0]); G.shake = 1; sfx('taiko', { vol: 1 }); G.wipeZoom = 0.5
+      setPose('kneelGuard', 0.35); S.body = 'guardLie'; sfx('creak', { vol: 1 })
+    }],
+    [4.2, () => { S.face = { ...none, red: 1 }; voice('plate2', { force: true, vol: 1 }); burst(T().y[G.cur].burst[1]); G.shake = 0.9; sfx('taiko', { vol: 0.9 }) }],
+    [5.6, () => { jumpOff(true) }],
+  ].filter(([t]) => t >= skip).map(([t, f]) => [t - skip, f])
+  S.steps = steps
+  if (short) { S.frozen = K.rig.snap(); G.wipeZoom = 0.3 }
+}
 // ベッドから飛び起きて、のれんへ帰る
-function jumpOff(guard) {
+function jumpOff(guard, calm) {
   const from = poseRoot()
   const land = V(0.72, 0, 0.05)
   const q = new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI * 0.75)
-  G.seq.jump = { t0: G.t, dur: 0.75, from, to: { p: land, q }, guard }
+  G.seq.jump = { t0: G.t, dur: calm ? 0.6 : 0.75, from, to: { p: land, q }, guard, calm }
   camGoal = CAMS.exit
   setPose(guard ? 'guard' : 'stand', 0.5, from)
-  sfx('creak', { vol: 0.9 }); sfx('splash', { vol: 0.6 })
+  sfx('creak', { vol: 0.9 }); if (!calm) sfx('splash', { vol: 0.6 })
 }
-function walkOut(guard) {
+function walkOut(guard, calm) {
   const path = [V(0.72, 0, 0.05), V(0.2, 0, -1.4), V(-1.4, 0, -2.2), V(-1.4, 0, -3.2)]
-  anim.walk = { path, i: 0, speed: guard ? 2.2 : 1.6, guard, ph: 0 }
+  const speed = guard ? 2.2 : 1.6
+  anim.walk = { path, i: 0, speed, guard, ph: 0 }
+  let len = 0; for (let i = 0; i < path.length - 1; i++) len += path[i].distanceTo(path[i + 1])
+  // 障子の向こうの影が、帰る客を見送る
+  world.farewell(len / speed)
 }
 
 // 時間が来た: 起き上がって座り、感想を言う
@@ -494,7 +665,8 @@ function finish() {
     [0.0, () => { if (wasAsleep) { voice('yawn', { force: true }) } }],
     [wasAsleep ? 1.3 : 0.2, () => { setPose('sit', 1.1); sfx('creak', { vol: 0.6 }) }],
     [wasAsleep ? 2.6 : 1.5, () => { G.seq.face = { ...NEUTRAL(), ...(res.rank === 'gokuraku' ? { lidU: 0.6, lidL: 0.5, smile: 1, blush: 0.8, glow: 0.8 } : res.rank === 'futsu' ? { lidU: 0.35, smile: 0.3 } : { lidU: 0.45, browAng: -0.4, wrinkle: 0.5, browY: -0.3 }) }; voice(res.rank, { force: true }) }],
-    [wasAsleep ? 5.4 : 4.3, () => showResult(res)],
+    // 立ち上がって、のれんへ帰る（影が見送る）
+    [wasAsleep ? 5.8 : 4.5, () => { G.seq.face = null; G.leaving = true; jumpOff(false, true) }],
   ]
 }
 
@@ -519,6 +691,7 @@ function lens(n) {
 // ---------------------------------------------------------------- 台本と動きを進める
 function runSeq() {
   const S = G.seq
+  if (S && S.frame) S.frame(G.t - S.start)
   if (!S || !S.steps) return
   while (S.i < S.steps.length && G.t - S.start >= S.steps[S.i][0]) { S.steps[S.i][1](); S.i++ }
 }
@@ -536,6 +709,8 @@ function updateBody(dt) {
     }
   }
   if (G.seq && G.seq.frozen) K.rig.apply(G.seq.frozen)
+  // のっぺらぼう: 寝たまま首がねじれて、顔の無い顔がこちらを向く
+  if (G.seq && G.seq.faceUp && G.pose === 'prone') { K.rig.rot('neck_01', Y, 40 * G.seq.faceUp); K.rig.rot('Head', Y, 50 * G.seq.faceUp) }
   // 寝返り: 体の軸（ワールドの Z）のまわりに転がす
   if (anim.roll) {
     const R = anim.roll
@@ -554,7 +729,7 @@ function updateBody(dt) {
     K.root.position.lerpVectors(J.from.p, J.to.p, ease(u))
     K.root.position.y += Math.sin(Math.PI * u) * 0.55
     K.root.quaternion.slerpQuaternions(J.from.q, J.to.q, ease(u))
-    if (u >= 1) { G.seq.jump = null; sfx('step', { vol: 1 }); G.shake = 0.4; walkOut(J.guard) }
+    if (u >= 1) { G.seq.jump = null; sfx('step', { vol: 1 }); if (!J.calm) G.shake = 0.4; walkOut(J.guard, J.calm) }
   }
   // 歩く（のれんまで）
   if (anim.walk) {
@@ -593,6 +768,8 @@ function updateBody(dt) {
     K.rig.rot('spine_03', X, br * (slow ? 1.4 : 0.8))
     if (fast) K.rig.rot('spine_03', Y, Math.sin(G.t * 31) * 0.8)
   }
+  // のっぺらぼう: 表情の代わりの体の言葉
+  if (K.lang && !(G.seq && G.seq.frozen)) K.lang({ brain: G.brain, dt, t: G.t })
   // 反応の重ね
   for (let i = G.react.length - 1; i >= 0; i--) {
     const r = G.react[i]
@@ -610,10 +787,10 @@ function afterExit() {
   // のれんが揺れて、結果
   G.norenSwing = 1
   sfx('rub', { vol: 0.6 })
-  K.root.visible = false
+  showK(false)
   anim.to = null; anim.extra = []
   wipe(false)
-  later(0.7, () => showResult(G.brain.result()))
+  later(1.6, () => showResult(G.brain.result()))
 }
 
 // ---------------------------------------------------------------- カメラ2台の描画（顔ワイプは独立した3Dカメラ）
@@ -625,7 +802,8 @@ function placeFaceCam(dt) {
   const R = K.head.userData.R
   _fw.set(0, -0.05, 1).applyQuaternion(_hq).normalize()
   _up.set(0, 1, 0).applyQuaternion(_hq)
-  const dist = lerp(0.72, 0.42, G.wipeZoom)
+  const wd = K.wipeDist || 0.72
+  const dist = lerp(wd, wd * 0.58, G.wipeZoom)
   const goal = _hp.clone().addScaledVector(_fw, dist).addScaledVector(_up, R * 0.12)
   // 少し遅れて追う（姿勢を変えても急に飛ばない）
   if (!faceCam.userData.init) { faceCam.position.copy(goal); faceCam.userData.init = true }
@@ -667,26 +845,58 @@ function setTexts() {
   const t = T()
   document.documentElement.lang = lang
   $('#tTitle').textContent = t.title
-  $('#tSub').textContent = t.sub
+  const y = t.y[G.cur] || t.y.kappa
+  $('#tSub').textContent = y.sub
   $('#bStart span').textContent = t.start
   const ld = $('#ldTxt'); if (ld) ld.textContent = t.loading
   $('#bLang').textContent = t.lang
   $('#howH').textContent = t.how
-  $('#howBody').innerHTML = t.howList.map(([ic, s]) => `<li><svg viewBox="0 0 24 24"><use href="#i-${ic}"/></svg><span>${s}</span></li>`).join('')
+  $('#howBody').innerHTML = t.howList.map((it, i) => i === 2 ? [it[0], y.face] : it).map(([ic, s]) => `<li><svg viewBox="0 0 24 24"><use href="#i-${ic}"/></svg><span>${s}</span></li>`).join('')
   $('#howX').textContent = t.close
   $('#howCred').textContent = t.credit
   $('#hint').textContent = isTouch ? t.hintTouch : t.hintTouchPc
   $('#bTurn b').textContent = G.pose === 'supine' ? t.turnPr : t.turnSu
   $('#bEnd b').textContent = t.finish
   $('#bAgain').textContent = t.again
-  $('#zukanH').textContent = t.zukan
+  $('#zukanH').textContent = y.zukan
   updateZukanChip()
 }
-function loadZukan() { try { return JSON.parse(localStorage.getItem('ym_zukan_kappa') || '[]') } catch (e) { return [] } }
-function saveZukan(list) { try { localStorage.setItem('ym_zukan_kappa', JSON.stringify(list)) } catch (e) {} }
+const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || d) } catch (e) { return JSON.parse(d) } }
+const zkey = id => 'ym_zukan_' + id
+const kkey = id => 'ym_knots_' + id
+function loadZukan(id = G.cur) { return ls(zkey(id), '[]') }
+function saveZukan(list, id = G.cur) { try { localStorage.setItem(zkey(id), JSON.stringify(list)) } catch (e) {} }
+function loadKnots(id = G.cur) { return ls(kkey(id), '[]') }
+function saveKnots(list, id = G.cur) { try { localStorage.setItem(kkey(id), JSON.stringify(list)) } catch (e) {} }
 function updateZukanChip() {
   const got = loadZukan()
   $('#zukanN').textContent = `${got.length} / ${PROFILE.zukan.length}`
+}
+
+// ---------------------------------------------------------------- こりの場所の線画（見つけた所だけ印を出す。まだの所は出さない）
+function silhouette(id, found, fresh = []) {
+  const Pf = window.YOKAI[id]
+  const long = id === 'rokuro'
+  const vb = long ? '0 0 80 170' : '0 0 80 132'
+  const dy = long ? 38 : 0
+  const body = 'M35 30 L24 33 Q18 36 17 44 L13 78 Q12 86 17 86 Q21 86 22 80 L26 56 L27 80 L28 126 L38 126 L40 96 L42 126 L52 126 L53 80 L54 56 L58 80 Q59 86 63 86 Q68 86 67 78 L63 44 Q62 36 56 33 L45 30 Z'
+  let g = `<g transform="translate(0 ${dy})" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">`
+  g += `<path d="${body}"/>`
+  if (id === 'kappa') g += `<circle cx="40" cy="17" r="10"/><ellipse cx="40" cy="7.5" rx="5" ry="1.8"/><ellipse cx="40" cy="56" rx="13" ry="17"/><path d="M33 49 L47 49 M31 58 L49 58 M34 66 L46 66" opacity=".5"/>`
+  else if (id === 'nopperabo') g += `<ellipse cx="40" cy="17" rx="8.6" ry="10.4"/><path d="M40 6 L40 2" /><circle cx="40" cy="1.5" r="2.2"/>`
+  else g += `<circle cx="40" cy="${-26}" r="8.5"/><path d="M36 30 C32 18 46 8 38 -2 C34 -10 42 -16 37 -19 M44 30 C40 18 54 8 46 -2 C42 -10 48 -16 45 -19"/>`
+  g += '</g>'
+  let m = ''
+  for (const [zone, pts] of Object.entries(Pf.marks)) {
+    if (!found.includes(zone)) continue
+    for (const [x, yy] of pts) m += `<circle class="mk${fresh.includes(zone) ? ' fr' : ''}" cx="${x}" cy="${yy}" r="4.6"/>`
+  }
+  return `<svg viewBox="${vb}" aria-hidden="true">${g}${m}</svg>`
+}
+function knotPanel(id, fresh = []) {
+  const Pf = window.YOKAI[id]
+  const found = loadKnots(id)
+  return { svg: silhouette(id, found, fresh), n: found.filter(k => Pf.knots.includes(k)).length, total: Pf.knots.length }
 }
 
 let hintTimer = 0
@@ -701,7 +911,9 @@ function startGame() {
   G.mode = 'intro'
   G.brain = makeBrain(PROFILE)
   evSeen = 0
-  K.root.visible = true
+  G.leaving = false; G.skipped = false
+  try { localStorage.setItem('ym_last', G.cur) } catch (e) {}
+  showK(true)
   // のれんから入ってくる
   K.root.position.set(-1.4, 0, -2.4)
   K.root.quaternion.setFromAxisAngle(Y, 0)
@@ -752,6 +964,9 @@ function showResult(res) {
   const fresh = res.found.filter(f => !got.has(f))
   res.found.forEach(f => got.add(f))
   saveZukan([...got])
+  const kn = loadKnots()
+  const freshKnot = res.knot && !kn.includes(res.knot) ? [res.knot] : []
+  if (freshKnot.length) saveKnots([...kn, res.knot])
   $('#rRank').textContent = t.ranks[res.rank]
   $('#rRank').dataset.r = res.rank
   $('#rCom').textContent = window.COMMENT[res.rank][lang] || window.COMMENT[res.rank].en
@@ -762,20 +977,27 @@ function showResult(res) {
   $('#rHead').textContent = t.resTitle
   $('#zukanList').innerHTML = PROFILE.zukan.map(z => `<li class="${got.has(z.id) ? 'got' : ''} ${fresh.includes(z.id) ? 'new' : ''}">${got.has(z.id) ? (z[lang] || z.en) : '？？？'}</li>`).join('')
   $('#zukanCount').textContent = `${got.size} / ${PROFILE.zukan.length}`
-  $('#zukanTx').textContent = t.zukan
+  $('#zukanTx').textContent = t.y[G.cur].zukan
+  const kp = knotPanel(G.cur, freshKnot)
+  $('#silBox').innerHTML = kp.svg
+  $('#silN').textContent = `${kp.n} / ${kp.total}`
+  $('#silT').textContent = t.knots
   $('#vEnd').hidden = false
   sfx(res.tip > 0 ? 'jgood' : 'jbad', { vol: 0.5, jitter: 0 })
   if (res.tip > 0) setTimeout(() => sfx('coin', { vol: 0.6 }), 600)
-  const share = t.share(t.ranks[res.rank], res.tip.toLocaleString())
+  const share = t.y[G.cur].share(t.ranks[res.rank], res.tip.toLocaleString())
   $('#bShare').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(share) + '&url=' + encodeURIComponent('https://tom3games.com/play/yokai-massage/')
   updateZukanChip()
 }
 
-function again() {
+async function again() {
   $('#vEnd').hidden = true
-  K.root.visible = true
   G.seq = null; anim.walk = null; anim.roll = null; G.react.length = 0
   G.wipeZoom = 0; G.shake = 0
+  // 前回と違う妖怪が来る
+  const id = pickNext(G.cur)
+  await loadYokai(id)
+  useYokai(id)
   setPose('stand', 0.01)
   startGame()
 }
@@ -822,6 +1044,7 @@ function step(dt) {
     if (G.brain) G.brain.t += dt
   }
   updateBody(dt)
+  if (K.update) K.update(dt, { pose: G.pose, brain: G.brain, playing: G.mode === 'play', t: G.t })
   updateFace(dt)
   // 鼻ちょうちん
   const asleep = G.brain && G.brain.asleep && G.mode === 'play'
@@ -856,17 +1079,13 @@ function updateClock() {
 async function boot() {
   setTexts()
   const bar = $('#ldBar i')
-  K = await makeKappa(f => { bar.style.width = Math.round(20 + f * 70) + '%' })
-  scene.add(K.root)
-  G.kap = K
-  hitTargets = [K.mesh, K.head, K.shell, K.towel]
-  // 鼻ちょうちんはくちばしの先
-  K.head.userData.parts.beakU.add(bubble)
-  bubble.position.set(0.03, 0.0, K.head.userData.R * 0.5)
-  K.rig.apply(K.poses.stand)
-  // タイトル: 河童がベッドの横で待っている
+  G.cur = pickNext(lastGuest())
+  await loadYokai(G.cur, f => { bar.style.width = Math.round(20 + f * 70) + '%' })
+  useYokai(G.cur)
+  // タイトル: 妖怪がベッドの横で待っている
   K.root.position.set(0.35, 0, 0.55)
   K.root.quaternion.setFromAxisAngle(Y, 0.5)
+  showK(true)
   setPose('stand', 0.01, { p: K.root.position.clone(), q: K.root.quaternion.clone() })
   bar.style.width = '100%'
   resize()
@@ -874,8 +1093,27 @@ async function boot() {
   requestAnimationFrame(frame)
   setTimeout(() => { $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600) }, 150)
   window.__ymReady = true
+  // ほかの客は裏で読み込む
+  for (const id of IDS) if (id !== G.cur) await loadYokai(id)
+  window.__ymAllLoaded = true
 }
 
+// 図鑑（妖怪ごと）
+function openZukan(id = G.cur) {
+  const t = T(), Pf = window.YOKAI[id]
+  $('#zkH').textContent = t.y[id].zukan
+  $('#zkTabs').innerHTML = IDS.map(i => `<button data-id="${i}" class="${i === id ? 'on' : ''}">${window.YOKAI[i].name[lang]}</button>`).join('')
+  const got = new Set(loadZukan(id))
+  $('#zkList').innerHTML = Pf.zukan.map(z => `<li class="${got.has(z.id) ? 'got' : ''}">${got.has(z.id) ? (z[lang] || z.en) : '？？？'}</li>`).join('')
+  const kp = knotPanel(id)
+  $('#zkSil').innerHTML = kp.svg
+  $('#zkSilCap').textContent = `${t.knots} ${kp.n} / ${kp.total}`
+  $('#zkX').textContent = t.close
+  $('#zk').hidden = false
+}
+$('#bZukan').addEventListener('click', () => openZukan())
+$('#zkX').addEventListener('click', () => { $('#zk').hidden = true })
+$('#zkTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openZukan(b.dataset.id) })
 // ボタン
 $('#bStart').addEventListener('click', startGame)
 $('#bTurn').addEventListener('click', turnOver)
@@ -888,12 +1126,14 @@ for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', 
 
 // 検証用の窓口
 window.ym = {
-  G, get K() { return K }, THREE, cam, faceCam,
+  G, get K() { return K }, THREE, cam, faceCam, world,
   dbg: {
     pause: () => { G.paused = true }, resume: () => { G.paused = false },
     step: n => { for (let i = 0; i < n; i++) step(STEP); render() },
+    headScreen: () => { const v = V(0, 0, 0); K.head.getWorldPosition(v); const d = v.distanceTo(cam.position); v.project(cam); return { x: v.x, y: v.y, d } },
+    cam: (p, t) => { G.camOv = p ? { p: V(...p), t: V(...t) } : null }, head: () => { const v = V(0, 0, 0); K.head.getWorldPosition(v); return v.toArray() },
     start: () => startGame(), wipe, skipIntro: () => { anim.walk = null; anim.extra = []; G.seq = null; setPose('prone', 0.01); K.root.position.copy(rootFor('prone', BED).p); K.root.quaternion.copy(rootFor('prone', BED).q); camGoal = CAMS.play; camNow.p.copy(CAMS.play.p); camNow.t.copy(CAMS.play.t); beginPlay() },
-    turn: () => turnOver(), finish: () => finish(), plate: () => doTouch({ zone: 'plate', side: 'l', point: V(0, 1, 1) }, 0),
+    turn: () => turnOver(), finish: () => finish(), plate: () => doTouch({ zone: G.cur === 'rokuro' ? 'pull' : G.cur === 'nopperabo' ? 'face' : 'plate', side: 'l', point: V(0, 1, 1) }, 0),
     touch: (zone, hold = 0) => doTouch({ zone, side: 'l', point: V(0, 1, 0) }, hold),
     face: e => { G.seq = { face: { ...NEUTRAL(), ...e }, noBlink: true } },
   },

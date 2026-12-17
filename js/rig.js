@@ -87,3 +87,25 @@ export function hideHead(mesh, boneNames) {
   g.computeBoundingSphere()
   return { center: c, size: mx.clone().sub(mn) }
 }
+
+// 首から上の頂点を、首の付け根の1点へ畳んで隠す（頭を骨から離して動かす妖怪用）
+export function hideBonesTo(mesh, boneNames) {
+  const g = mesh.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight
+  const names = mesh.skeleton.bones.map(b => b.name)
+  const ids = new Set(boneNames.map(n => names.indexOf(n)))
+  const sel = []
+  let minY = 1e9, maxY = -1e9
+  const p = V(0, 0, 0)
+  for (let i = 0; i < pos.count; i++) {
+    let w = 0
+    for (let k = 0; k < 4; k++) if (ids.has(si.getComponent(i, k))) w += sw.getComponent(i, k)
+    if (w > 0.55) { sel.push(i); p.fromBufferAttribute(pos, i); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y) }
+  }
+  let cx = 0, cz = 0, n = 0
+  for (const i of sel) { p.fromBufferAttribute(pos, i); if (p.y < minY + (maxY - minY) * 0.06) { cx += p.x; cz += p.z; n++ } }
+  cx /= n || 1; cz /= n || 1
+  for (const i of sel) pos.setXYZ(i, cx, minY - 0.005, cz)
+  pos.needsUpdate = true
+  g.computeBoundingSphere()
+  return { base: V(cx, minY, cz) }
+}

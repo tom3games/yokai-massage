@@ -113,7 +113,7 @@ export function makeBrain(profile, rnd = Math.random) {
     let tip = 0
     if (!B.plate && !B.left) tip = Math.round(Math.pow(sat / 100, 1.6) * 5000 * profile.tipMul / 100) * 100 + (B.asleep ? 500 : 0)
     if (B.anger > 0.5 && tip > 0) tip = Math.round(tip * 0.5 / 100) * 100
-    return { sat, rank, tip, anger: B.plate || B.left ? 2 : B.anger > 0.3 ? 1 : 0, found: [...B.found] }
+    return { sat, rank, tip, anger: B.plate || B.left ? 2 : B.anger > 0.3 ? 1 : 0, found: [...B.found], knot: B.found.has('knot') ? B.knot : null }
   }
   return B
 }
