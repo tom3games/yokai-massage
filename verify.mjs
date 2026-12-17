@@ -178,7 +178,7 @@ await p.close()
 }
 
 // 3サイズ × 画面で一画面に収まる・はみ出し・3言語
-for (const [w, h, name] of [[360, 640, 'small'], [390, 844, 'phone'], [430, 932, 'max']]) {
+for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max']]) {
   for (const lang of ['ja', 'en', 'ko']) {
     if (name !== 'small' && lang !== 'ja') continue
     const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang)
