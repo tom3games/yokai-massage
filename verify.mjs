@@ -179,7 +179,7 @@ await p.close()
 }
 
 // 3サイズ × 画面で一画面に収まる・はみ出し・3言語
-for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max']]) {
+for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max'], [402, 690, 'xapp']]) {
   for (const lang of ['ja', 'en', 'ko']) {
     if (name !== 'small' && lang !== 'ja') continue
     const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang)
@@ -190,14 +190,14 @@ for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, '
     await toPlay(q); await steps(q, 0.5)
     views.play = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-play.png` })
     const op = await overflow(q)
-    const lay = await q.evaluate(() => { const a = document.querySelector('#wipe').getBoundingClientRect(), b = document.querySelector('#bTurn').getBoundingClientRect(); return { wipeR: Math.round(a.right), turnL: Math.round(b.left), wipeW: Math.round(a.width) } })
+    const lay = await q.evaluate(() => { const a = document.querySelector('#wipe').getBoundingClientRect(), b = document.querySelector('#bTurn').getBoundingClientRect(); return { wipeR: Math.round(a.right), turnL: Math.round(b.left), wipeW: Math.round(a.width), iw: innerWidth } })
     await q.evaluate(() => document.querySelector('#bEnd').click()); await toResult(q)
     views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-result.png` })
     const or = await overflow(q)
     for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${name} ${lang} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
     await t(`${name} ${lang}: はみ出しなし・ワイプとボタンが重ならない・エラーなし`, async () => {
       for (const o of [ot, op, or]) expect(o.sw <= o.W && !o.bad.length, JSON.stringify(o))
-      expect(lay.wipeR < lay.turnL && lay.wipeW >= 140, JSON.stringify(lay))
+      expect(lay.wipeR < lay.turnL && lay.wipeW >= 100 && lay.wipeW <= Math.max(151, lay.iw * 0.33), JSON.stringify(lay))
       expect(!q.errs.length, q.errs.join('|'))
     })
     await q.close()
@@ -345,7 +345,7 @@ for (const Y of ['rokuro', 'nopperabo']) {
     await q.close()
   }
   // 画面に収まる（4サイズ・3言語）
-  for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max']]) {
+  for (const [w, h, name] of [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'max'], [402, 690, 'xapp']]) {
     for (const lang of ['ja', 'en', 'ko']) {
       if (name !== 'small' && lang !== 'ja') continue
       const q = await open(browser, { viewport: { width: w, height: h } }, '?lang=' + lang, Y)
@@ -356,7 +356,7 @@ for (const Y of ['rokuro', 'nopperabo']) {
       await toPlay(q); await steps(q, 0.5)
       views.play = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${Y}-${name}-${lang}-play.png` })
       const op = await overflow(q)
-      const lay = await q.evaluate(() => { const a = document.querySelector('#wipe').getBoundingClientRect(), b = document.querySelector('#bTurn').getBoundingClientRect(); return { wipeR: Math.round(a.right), turnL: Math.round(b.left), wipeW: Math.round(a.width) } })
+      const lay = await q.evaluate(() => { const a = document.querySelector('#wipe').getBoundingClientRect(), b = document.querySelector('#bTurn').getBoundingClientRect(); return { wipeR: Math.round(a.right), turnL: Math.round(b.left), wipeW: Math.round(a.width), iw: innerWidth } })
       await q.evaluate(() => { for (const k of ['shoulder_l']) ym.dbg.touch(k) })
       await q.evaluate(() => document.querySelector('#bEnd').click()); await toResult(q, 40)
       views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${Y}-${name}-${lang}-result.png` })
@@ -364,7 +364,7 @@ for (const Y of ['rokuro', 'nopperabo']) {
       for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${Y} ${name} ${lang} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
       await t(`${Y} ${name} ${lang}: はみ出しなし・ワイプとボタンが重ならない・エラーなし`, async () => {
         for (const o of [ot, op, or]) expect(o.sw <= o.W && !o.bad.length, JSON.stringify(o))
-        expect(lay.wipeR < lay.turnL && lay.wipeW >= 140, JSON.stringify(lay))
+        expect(lay.wipeR < lay.turnL && lay.wipeW >= 100 && lay.wipeW <= Math.max(151, lay.iw * 0.33), JSON.stringify(lay))
         expect(!q.errs.length, q.errs.join('|'))
       })
       await q.close()
@@ -390,13 +390,58 @@ for (const Y of ['rokuro', 'nopperabo']) {
   await t('ランダムの通しもエラーなし', async () => { expect(q.errs.length === 0, q.errs.join('|')) })
   await q.close()
 }
-await browser.close()
 
 await t('正規表現の後読みを使っていない', async () => {
   const files = ['data.js', 'sfx.js', 'support.js', 'look.js', 'voice/lines.js', ...readdirSync(ROOT + '/js').map(f => 'js/' + f)]
   const bad = files.filter(f => /\(\?<[=!]/.test(readFileSync(ROOT + '/' + f, 'utf8')))
   expect(!bad.length, bad.join(','))
 })
+
+// 来店・帰りの歩きで台を通り抜けない（骨の位置と台の箱で数える）・顔の小窓が真っ黒でない
+const bedHit = p => p.evaluate(() => {
+  if (!ym.walking) return null
+  const B = { x: 0.39, z: 1.0, top: 0.72 + 0.05 }, bad = []
+  const v = new ym.THREE.Vector3()
+  for (const [n, b] of Object.entries(ym.K.rig.bones)) { b.getWorldPosition(v); if (Math.abs(v.x) < B.x && Math.abs(v.z) < B.z && v.y < B.top) bad.push(n + ':' + v.toArray().map(x => +x.toFixed(2))) }
+  return bad.slice(0, 3)
+})
+for (const Y of ['kappa', 'rokuro', 'nopperabo']) {
+  const q = await open(browser, {}, '', Y)
+  await t(`${Y}: 来店の歩きで台を通り抜けない`, async () => {
+    await q.evaluate(() => document.querySelector('#bStart').click())
+    let n = 0, bad = []
+    for (let i = 0; i < 900 && (await mode(q)) === 'intro'; i++) { await steps(q, 1 / 20); const r = await bedHit(q); if (r === null) { if (n > 20) break; continue }; n++; if (r.length) bad.push(r.join(',')) }
+    expect(n > 40, 'sampled ' + n); expect(!bad.length, bad.slice(0, 2).join(' | ')); return { sampled: n }
+  })
+  await t(`${Y}: 帰りの歩きで台を通り抜けない`, async () => {
+    await toPlay(q); await steps(q, 0.5)
+    await q.evaluate(() => ym.dbg.finish())
+    let n = 0, bad = []
+    for (let i = 0; i < 1500 && (await mode(q)) !== 'result'; i++) { await steps(q, 1 / 20); const r = await bedHit(q); if (r === null) continue; n++; if (r.length) bad.push(r.join(',')) }
+    expect(n > 20, 'sampled ' + n); expect(!bad.length, bad.slice(0, 2).join(' | ')); return { sampled: n }
+  })
+  await q.close()
+}
+
+// 長押しは揉む動き（手が出て円を描き、体が拍子で動く）。放すと手が消える
+{
+  const q = await open(browser, {}, '', 'kappa')
+  await t('長押しの間、手のひらが出て円を描き・体が沈み・放すと消える', async () => {
+    await toPlay(q); await steps(q, 0.5)
+    const z = await q.evaluate(() => ym.zoneXY('belly') || ym.zoneXY('shoulder_l'))
+    await q.mouse.move(z.x, z.y); await q.mouse.down()
+    const ps = [], ys = []
+    for (let i = 0; i < 8; i++) { await steps(q, 0.1); const r = await q.evaluate(() => { const p = ym.palm.position; return { k: ym.palmK, v: ym.palm.visible, p: [p.x, p.y, p.z], s: ym.K.rig.bones.spine_02.quaternion.x } }); ps.push(r.p); ys.push(r.s); expect(r.v && r.k > 0.5 || i < 2, 'palm ' + JSON.stringify(r)) }
+    const span = a => Math.max(...a) - Math.min(...a)
+    expect(span(ps.map(p => p[0])) + span(ps.map(p => p[1])) > 0.008, '手が動かない')
+    expect(span(ys) > 0.002, '体が動かない ' + span(ys))
+    await q.mouse.up(); await steps(q, 0.5)
+    expect(!(await q.evaluate(() => ym.palm.visible)), '放しても手が残る')
+    return { palmMove: +(span(ps.map(p => p[0])) + span(ps.map(p => p[1]))).toFixed(3), body: +span(ys).toFixed(4) }
+  })
+  await q.close()
+}
+await browser.close()
 
 // WebKit（iPhone 相当）
 {
@@ -412,6 +457,28 @@ await t('正規表現の後読みを使っていない', async () => {
     expect(ok === true, 'muteOk ' + ok)
     expect(wp.errs.length === 0, wp.errs.join('|'))
   })
+  for (const [Y, w, h] of [['kappa', 430, 932], ['rokuro', 402, 690], ['nopperabo', 430, 932]]) {
+    const xp = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 3, viewport: { width: w, height: h } }, '', Y)
+    await t(`WebKit iPhone ${Y} ${w}x${h}: 顔の小窓が真っ黒でない（遊び中・怒りの最中）`, async () => {
+      await toPlay(xp); await steps(xp, 2)
+      const meas = async () => {
+        await xp.waitForTimeout(150)
+        const info = await xp.evaluate(() => { const r = document.querySelector('#wipe').getBoundingClientRect(); return [r.left, r.top, r.width, r.height, innerWidth] })
+        const shot = (await xp.screenshot()).toString('base64')
+        const pg = await xp.context().newPage()
+        const out = await pg.evaluate(async ([b64, r]) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const s = im.width / r[4]; const d = x.getImageData((r[0] + 8) * s, (r[1] + 8) * s, (r[2] - 16) * s, (r[3] - 16) * s).data; let mx = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; if (l > mx) mx = l; if (l > 40) n++ } return { max: Math.round(mx), bright: +(n / (d.length / 4)).toFixed(2) } }, [shot, info])
+        await pg.close(); return out
+      }
+      const a = await meas()
+      expect(a.max > 120 && a.bright > 0.3, 'play ' + JSON.stringify(a))
+      await xp.evaluate(() => ym.dbg.plate())
+      await steps(xp, 3.5)
+      const b = await meas()
+      expect(b.max > 120 && b.bright > 0.3, 'rage ' + JSON.stringify(b))
+      return { a, b }
+    })
+    await xp.close()
+  }
   await wb.close()
 }
 server.kill()

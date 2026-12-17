@@ -1,11 +1,11 @@
 // 妖怪たちのマッサージ屋さん（河童）: 本体
 import * as THREE from 'three'
-import { setupLook, useRoomEnvironment } from '../look.js?v=5'
-import { makeKappa, rootFor } from './kappa.js?v=5'
-import { makeRokuro, makeNopperabo } from './bodies.js?v=5'
-import { applyFace, NEUTRAL } from './face.js?v=5'
-import { makeWorld, BED } from './world.js?v=5'
-import { makeBrain } from './brain.js?v=5'
+import { setupLook, useRoomEnvironment } from '../look.js?v=6'
+import { makeKappa, rootFor } from './kappa.js?v=6'
+import { makeRokuro, makeNopperabo } from './bodies.js?v=6'
+import { applyFace, NEUTRAL } from './face.js?v=6'
+import { makeWorld, BED } from './world.js?v=6'
+import { makeBrain } from './brain.js?v=6'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
@@ -384,6 +384,50 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 32), ringMat)
 ring.renderOrder = 10
 scene.add(ring)
 let ringLife = 0
+// 長押しの手: 手のひらが肌に沈んで、ゆっくり円を描く（揉んでいる動き）
+const palm = new THREE.Group()
+{
+  const skin = new THREE.MeshStandardMaterial({ color: '#e6b48f', roughness: 0.7, metalness: 0 })
+  const pm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 20, 14), skin); pm.scale.set(1, 1.1, 0.42); palm.add(pm)
+  for (const [fx, fy, fl] of [[-0.027, 0.04, 0.026], [-0.009, 0.05, 0.03], [0.011, 0.05, 0.029], [0.029, 0.04, 0.024]]) {
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0092, fl, 4, 8), skin); f.position.set(fx, fy + fl * 0.4, 0.002); palm.add(f)
+  }
+  const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.02, 4, 8), skin); th.position.set(-0.044, -0.004, 0.002); th.rotation.z = -0.9; palm.add(th)
+}
+palm.visible = false; scene.add(palm)
+let palmK = 0, palmPt = V(0, 0, 0), kneadT = 0
+const _pr = V(0, 0, 0), _pu = V(0, 0, 0), _pc = V(0, 0, 0)
+function kneading() { return G.holdOn && G.mode === 'play' && G.holdZone && !G.holdZone.forbidden }
+function updateKnead(dt) {
+  const on = kneading()
+  palmK = clamp(palmK + (on ? dt / 0.18 : -dt / 0.12))
+  palm.visible = palmK > 0.01
+  if (on && down) palmPt.copy(down.z.point)
+  if (palm.visible) {
+    const ph = G.t * 4.2 // ゆっくり円を描く
+    _pc.copy(cam.position).sub(palmPt).normalize()
+    _pr.crossVectors(cam.up, _pc).normalize(); _pu.crossVectors(_pc, _pr).normalize()
+    const sink = 0.5 + 0.5 * Math.sin(ph) // 沈む拍子
+    const lift = 0.034 * (1 - palmK) + 0.017 - 0.008 * sink * palmK
+    palm.position.copy(palmPt).addScaledVector(_pc, lift).addScaledVector(_pr, Math.cos(ph) * 0.013 * palmK).addScaledVector(_pu, Math.sin(ph) * 0.013 * palmK)
+    palm.lookAt(cam.position)
+    palm.rotateZ(Math.sin(ph) * 0.18)
+    palm.scale.setScalar(0.8 + 0.2 * palmK)
+  }
+  // 押している間だけの小さな揉む音（拍子ごとに1回）
+  if (on) {
+    kneadT += dt
+    if (kneadT > 0.78) { kneadT = 0; sfx('rub', { vol: 0.22, rate: 0.85 + Math.random() * 0.2 }) }
+  } else kneadT = 0.5
+}
+// 押す拍子に体が沈んで揺れる
+function kneadBody() {
+  if (palmK < 0.01 || G.mode !== 'play' || anim.roll || (G.seq && G.seq.frozen)) return
+  const ph = G.t * 4.2, w = Math.sin(ph), c = Math.cos(ph), k = palmK * Math.min(1, 0.4 + G.holdT * 1.2)
+  K.rig.rot('spine_01', X, k * (1.3 + 0.9 * w)); K.rig.rot('spine_02', X, k * (1.6 + 1.2 * w)); K.rig.rot('spine_03', X, k * (0.8 + 0.6 * w))
+  K.rig.rot('spine_02', Y, k * 1.4 * c); K.rig.rot('spine_01', Z, k * 1.2 * c)
+  K.root.position.y -= 0.006 * k * (0.5 + 0.5 * w)
+}
 function showRing(pt, hold) {
   ring.position.copy(pt); ring.lookAt(cam.position)
   ringLife = 1; ring.userData.hold = hold
@@ -633,7 +677,7 @@ function nopRage(short) {
 // ベッドから飛び起きて、のれんへ帰る
 function jumpOff(guard, calm) {
   const from = poseRoot()
-  const land = V(0.72, 0, 0.05)
+  const land = V(0.8, 0, 0.05)
   const q = new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI * 0.75)
   G.seq.jump = { t0: G.t, dur: calm ? 0.6 : 0.75, from, to: { p: land, q }, guard, calm }
   camGoal = CAMS.exit
@@ -641,7 +685,7 @@ function jumpOff(guard, calm) {
   sfx('creak', { vol: 0.9 }); if (!calm) sfx('splash', { vol: 0.6 })
 }
 function walkOut(guard, calm) {
-  const path = [V(0.72, 0, 0.05), V(0.2, 0, -1.4), V(-1.4, 0, -2.2), V(-1.4, 0, -3.2)]
+  const path = [V(0.8, 0, 0.05), V(0.9, 0, -0.4), V(0.9, 0, -1.4), V(0.1, 0, -1.8), V(-1.4, 0, -2.3), V(-1.4, 0, -3.2)]
   const speed = guard ? 2.2 : 1.6
   anim.walk = { path, i: 0, speed, guard, ph: 0 }
   let len = 0; for (let i = 0; i < path.length - 1; i++) len += path[i].distanceTo(path[i + 1])
@@ -779,6 +823,7 @@ function updateBody(dt) {
     if (u >= 1) { G.react.splice(i, 1); continue }
     K.rig.rot(r.bone, r.axis, r.deg * shapeOf(r.shape, u))
   }
+  kneadBody()
   // お皿を押さえる手の震え
   if (G.seq && G.seq.body === 'guardLie') { K.rig.rot('upperarm_l', X, Math.sin(G.t * 40) * 2); K.rig.rot('upperarm_r', X, Math.sin(G.t * 43) * 2) }
 }
@@ -812,29 +857,41 @@ function placeFaceCam(dt) {
   faceCam.lookAt(_hp.clone().addScaledVector(_up, -R * 0.18))
   faceLight.position.copy(faceCam.position)
 }
+// 顔ワイプは画面の一部を切り抜いて描かず、いったん別の絵（RenderTarget）に描いてから小さな板に貼る
+// （iPhone の実機で scissor 描きが真っ黒になったため。画面の枠を切る操作を使わない）
+const wipeRT = new THREE.WebGLRenderTarget(256, 256, { samples: 4, depthBuffer: true })
+const wipeScene = new THREE.Scene()
+const wipeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+wipeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: wipeRT.texture, depthTest: false, depthWrite: false })))
 function render() {
-  const S = renderer.getPixelRatio()
-  renderer.setScissorTest(false)
-  renderer.setViewport(0, 0, W, H)
-  renderer.render(scene, cam)
-  // ワイプ
   const showWipe = !wipeEl.hidden && K && K.root.visible
+  let wr = null
   if (showWipe) {
     const r = wipeEl.getBoundingClientRect()
     const x = r.left + 3, y = H - r.bottom + 3, w = r.width - 6, h = r.height - 6
-    if (w > 10) {
+    if (w > 10 && h > 10) {
+      wr = { x, y, w, h }
+      const px = Math.max(64, Math.min(512, Math.round(w * DPR))), py = Math.max(64, Math.min(512, Math.round(h * DPR)))
+      if (wipeRT.width !== px || wipeRT.height !== py) wipeRT.setSize(px, py)
       faceCam.aspect = w / h; faceCam.updateProjectionMatrix()
-      renderer.setScissorTest(true)
-      renderer.setScissor(x, y, w, h); renderer.setViewport(x, y, w, h)
-      const fog = scene.fog; scene.fog = null
       faceLight.intensity = 0.9
-      ring.visible = false; dropMesh.visible = true
+      ring.visible = false; const pv = palm.visible; palm.visible = false
+      renderer.setRenderTarget(wipeRT)
+      renderer.clear()
       renderer.render(scene, faceCam)
-      faceLight.intensity = 0; ring.visible = true
-      scene.fog = fog
-      renderer.setScissorTest(false)
-      wipeRect = { x, y, w, h }
+      renderer.setRenderTarget(null)
+      faceLight.intensity = 0; ring.visible = true; palm.visible = pv
     }
+  }
+  renderer.setViewport(0, 0, W, H)
+  renderer.render(scene, cam)
+  wipeRect = wr
+  if (wr) {
+    renderer.autoClear = false
+    renderer.setViewport(wr.x, wr.y, wr.w, wr.h)
+    renderer.render(wipeScene, wipeCam)
+    renderer.autoClear = true
+    renderer.setViewport(0, 0, W, H)
   }
 }
 
@@ -919,7 +976,8 @@ function startGame() {
   K.root.quaternion.setFromAxisAngle(Y, 0)
   setPose('stand', 0.01, { p: K.root.position.clone(), q: K.root.quaternion.clone() })
   camGoal = CAMS.title
-  const path = [V(-1.4, 0, -2.4), V(-0.6, 0, -1.2), V(0.55, 0, -0.1), V(0.58, 0, 0.05)]
+  // 台の足側を大きく回って、台の横（x=0.9）から近づく。台（x ±0.39・z ±1.0）に体を重ねない
+  const path = [V(-1.4, 0, -2.4), V(0.0, 0, -1.8), V(0.9, 0, -1.4), V(0.9, 0, -0.5), V(0.8, 0, -0.2), V(0.7, 0, 0.0)]
   G.seq = { start: G.t, i: 0, steps: [] }
   anim.walk = { path, i: 0, speed: 1.3, guard: false, ph: 0, intro: true }
   voice('hello', { force: true })
@@ -1051,6 +1109,7 @@ function step(dt) {
   bubble.visible = !!asleep
   if (asleep) { const s = 0.6 + 0.55 * (0.5 + 0.5 * Math.sin(G.t * 1.6)); bubble.scale.setScalar(s) }
   updateDrops(dt)
+  updateKnead(dt)
   // 押した印
   if (ringLife > 0) {
     ringLife = Math.max(0, ringLife - dt * (G.holdOn ? 0 : 2.4))
@@ -1126,7 +1185,7 @@ for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', 
 
 // 検証用の窓口
 window.ym = {
-  G, get K() { return K }, THREE, cam, faceCam, world,
+  G, palm, get palmK() { return palmK }, get walking() { return !!anim.walk }, get K() { return K }, THREE, cam, faceCam, world,
   dbg: {
     pause: () => { G.paused = true }, resume: () => { G.paused = false },
     step: n => { for (let i = 0; i < n; i++) step(STEP); render() },

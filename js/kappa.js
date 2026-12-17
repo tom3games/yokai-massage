@@ -1,7 +1,7 @@
 // 河童: 素体（緑の肌）＋自作の頭＋甲羅＋腰のタオル。姿勢の一覧と、反応の動きの重ね方。
 import * as THREE from 'three'
-import { loadBody, makeRig, buildPose, hideHead } from './rig.js?v=5'
-import { makeHead } from './face.js?v=5'
+import { loadBody, makeRig, buildPose, hideHead } from './rig.js?v=6'
+import { makeHead } from './face.js?v=6'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
@@ -92,7 +92,7 @@ function makeShell(w, h, d) {
 }
 
 export async function makeKappa(onProgress) {
-  const { scene, mesh } = await loadBody('models/kappa_body.gltf?v=5', onProgress)
+  const { scene, mesh } = await loadBody('models/kappa_body.gltf?v=6', onProgress)
   const root = new THREE.Group(); root.name = 'kappaRoot'
   // 素体は 1.85m ほど。河童は小柄（1.45m）
   const S = 0.8

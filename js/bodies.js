@@ -1,10 +1,10 @@
 // ろくろ首とのっぺらぼうの体。河童と同じ素体（Quaternius CC0）を、肌・頭・小物を変えて使い回す。
 // ろくろ首は頭を骨から離し、長い首を毎コマ曲線で作り直す。のっぺらぼうは顔が無く、体の動きで気持ちよさを読ませる。
 import * as THREE from 'three'
-import { loadBody, makeRig, hideHead, hideBonesTo } from './rig.js?v=5'
-import { makeHumanHead } from './face.js?v=5'
-import { makePoses } from './kappa.js?v=5'
-import { BED } from './world.js?v=5'
+import { loadBody, makeRig, hideHead, hideBonesTo } from './rig.js?v=6'
+import { makeHumanHead } from './face.js?v=6'
+import { makePoses } from './kappa.js?v=6'
+import { BED } from './world.js?v=6'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
@@ -116,7 +116,7 @@ function fillNeck(mesh, pts, radius) {
 }
 
 export async function makeRokuro(onProgress) {
-  const { scene, mesh } = await loadBody('models/female_body.gltf?v=5', onProgress)
+  const { scene, mesh } = await loadBody('models/female_body.gltf?v=6', onProgress)
   const root = new THREE.Group(); root.name = 'rokuroRoot'
   const S = 0.8
   scene.scale.set(S * 0.92, S, S * 0.92)
@@ -225,7 +225,7 @@ export async function makeRokuro(onProgress) {
 
 // ---------------------------------------------------------------- のっぺらぼう
 export async function makeNopperabo(onProgress) {
-  const { scene, mesh } = await loadBody('models/kappa_body.gltf?v=5', onProgress)
+  const { scene, mesh } = await loadBody('models/kappa_body.gltf?v=6', onProgress)
   const root = new THREE.Group(); root.name = 'nopRoot'
   const S = 0.86
   scene.scale.set(S * 0.84, S, S * 0.84)
