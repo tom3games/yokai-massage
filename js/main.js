@@ -1044,7 +1044,7 @@ function showResult(res) {
   sfx(res.tip > 0 ? 'jgood' : 'jbad', { vol: 0.5, jitter: 0 })
   if (res.tip > 0) setTimeout(() => sfx('coin', { vol: 0.6 }), 600)
   const share = t.y[G.cur].share(t.ranks[res.rank], res.tip.toLocaleString())
-  $('#bShare').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(share) + '&url=' + encodeURIComponent('https://tom3games.com/play/yokai-massage/')
+  $('#bShare').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(((t, c) => /\n#[^\n]*$/.test(t) ? t.replace(/\n(#[^\n]*)$/, '\n' + c + '\n$1') : t + '\n' + c)(share, ({ ja: '作', ko: '제작' }[(document.documentElement.lang || '').slice(0, 2)] || 'by') + ' @ktomo_dev')) + '&url=' + encodeURIComponent('https://tom3games.com/play/yokai-massage/')
   updateZukanChip()
 }
 
