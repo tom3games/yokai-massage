@@ -859,18 +859,33 @@ function placeFaceCam(dt) {
 }
 // 顔ワイプは画面の一部を切り抜いて描かず、いったん別の絵（RenderTarget）に描いてから小さな板に貼る
 // （iPhone の実機で scissor 描きが真っ黒になったため。画面の枠を切る操作を使わない）
-const wipeRT = new THREE.WebGLRenderTarget(256, 256, { samples: 4, depthBuffer: true })
+// 実機の GPU やブラウザで外れやすい所を避ける（12-21 小窓が真っ暗になる件）:
+// - 小窓の位置は canvas の実際の位置から測る（canvas の上端が画面の 0 とは限らない: Safari のバー・アプリ内ブラウザ）
+// - 別の絵は MSAA なし（samples の絵は最後に解決の段が要り、端末ごとの差が出やすい）
+// - 貼る板をカメラの手前ぎりぎり（near=0 の面）に置かない（切り落とされる心配をなくす）
+const wipeRT = new THREE.WebGLRenderTarget(256, 256, { samples: 0, depthBuffer: true })
 const wipeScene = new THREE.Scene()
-const wipeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+const wipeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1)
 wipeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: wipeRT.texture, depthTest: false, depthWrite: false })))
+// 小窓の枠の内側を、canvas の左下を原点にした CSS ピクセルで返す（画面からはみ出す分は切る）
+function wipeRectInCanvas() {
+  const r = wipeEl.getBoundingClientRect(), c = canvas.getBoundingClientRect()
+  if (!(c.width > 0 && c.height > 0)) return null
+  const sx = W / c.width, sy = H / c.height
+  let x0 = (r.left - c.left + 3) * sx, x1 = (r.right - c.left - 3) * sx
+  let y0 = (c.bottom - r.bottom + 3) * sy, y1 = (c.bottom - r.top - 3) * sy
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1)
+  const w = x1 - x0, h = y1 - y0
+  if (!(w > 10 && h > 10)) return null
+  return { x: Math.round(x0), y: Math.round(y0), w: Math.round(w), h: Math.round(h) }
+}
 function render() {
   const showWipe = !wipeEl.hidden && K && K.root.visible
   let wr = null
   if (showWipe) {
-    const r = wipeEl.getBoundingClientRect()
-    const x = r.left + 3, y = H - r.bottom + 3, w = r.width - 6, h = r.height - 6
-    if (w > 10 && h > 10) {
-      wr = { x, y, w, h }
+    wr = wipeRectInCanvas()
+    if (wr) {
+      const { w, h } = wr
       const px = Math.max(64, Math.min(512, Math.round(w * DPR))), py = Math.max(64, Math.min(512, Math.round(h * DPR)))
       if (wipeRT.width !== px || wipeRT.height !== py) wipeRT.setSize(px, py)
       faceCam.aspect = w / h; faceCam.updateProjectionMatrix()
