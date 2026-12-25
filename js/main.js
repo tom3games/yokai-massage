@@ -996,7 +996,7 @@ function startGame() {
   G.seq = { start: G.t, i: 0, steps: [] }
   anim.walk = { path, i: 0, speed: 1.3, guard: false, ph: 0, intro: true }
   voice('hello', { force: true })
-  window.Snd.loop('bgm', 'snd/bgm.mp3', 0.22)
+  window.Snd.loop('bgm', 'snd/bgm.mp3', 0.33)
   window.Snd.loop('amb', 'snd/amb.mp3', 0.1)
 }
 // 入ってきて座る→うつ伏せ
